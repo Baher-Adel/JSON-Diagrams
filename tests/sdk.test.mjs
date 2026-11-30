@@ -18,16 +18,16 @@ test("renders all 8 diagram types to HTML and Markdown", () => {
     fs.readFileSync(path.join(repoRoot, "examples/diagrams/bundle.json"), "utf8")
   );
   const componentSpec = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, "examples/diagrams/enrichment-components.json"), "utf8")
+    fs.readFileSync(path.join(repoRoot, "examples/diagrams/order-components.json"), "utf8")
   );
 
   const allSpecs = [
     componentSpec,
     bundle.diagrams.request_sequence,
-    bundle.diagrams.cache_state,
-    bundle.diagrams.mssp_walkthrough,
-    bundle.diagrams.analyst_ui,
-    bundle.tooltips.resolved_credential.detail.diagram,
+    bundle.diagrams.order_state,
+    bundle.diagrams.checkout_walkthrough,
+    bundle.diagrams.checkout_ui,
+    bundle.tooltips.payment_context.detail.diagram,
     {
       type: "flow-lanes",
       title: "Branch Test",
@@ -80,7 +80,7 @@ test("injectIntoHtml replaces all custom tags cleanly and embeds tooltips + Mark
   assert.equal(outcome.html.includes("data-jds-tokens"), true, "Tokens CSS must be injected");
   assert.equal(outcome.html.includes("data-jds-styles"), true, "Components CSS must be injected");
   assert.equal(outcome.html.includes("data-jds-runtime"), true, "Runtime JS must be injected");
-  assert.equal(outcome.html.includes("data-jds-detail=\"enrich_method\""), true, "Tooltip detail templates must be pre-generated");
+  assert.equal(outcome.html.includes("data-jds-detail=\"checkout_method\""), true, "Tooltip detail templates must be pre-generated");
   assert.ok(outcome.markdown.includes("sequenceDiagram"), "Markdown must include sequenceDiagram");
   assert.ok(outcome.markdown.includes("stateDiagram-v2"), "Markdown must include stateDiagram-v2");
   assert.ok(outcome.tooltipCount >= 2);
@@ -91,7 +91,7 @@ test("renderer prevents edge port collisions and state label overlaps", () => {
     fs.readFileSync(path.join(repoRoot, "examples/diagrams/bundle.json"), "utf8")
   );
   const componentSpec = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, "examples/diagrams/enrichment-components.json"), "utf8")
+    fs.readFileSync(path.join(repoRoot, "examples/diagrams/order-components.json"), "utf8")
   );
 
   const componentHtml = renderDiagramHtml(componentSpec, { seq: 10, tooltips: bundle.tooltips });
@@ -100,7 +100,7 @@ test("renderer prevents edge port collisions and state label overlaps", () => {
   assert.ok(interfacePathMatches.length >= 1, "Expected angled path for cross-column component edge");
   assert.ok(straightLineMatches.length >= 1, "Expected straight edge for same-row/vertical component edge");
 
-  const stateHtml = renderDiagramHtml(bundle.diagrams.cache_state, { seq: 11, tooltips: bundle.tooltips });
+  const stateHtml = renderDiagramHtml(bundle.diagrams.order_state, { seq: 11, tooltips: bundle.tooltips });
   const viewBoxMatch = stateHtml.match(/viewBox="0 0 (\d+) (\d+)"/);
   assert.ok(viewBoxMatch, "State SVG must include a viewBox");
   const stateSvgWidth = Number(viewBoxMatch[1]);
@@ -110,7 +110,7 @@ test("renderer prevents edge port collisions and state label overlaps", () => {
   const distinctHorizontalYs = new Set(bidirectionalLines);
   assert.ok(distinctHorizontalYs.size >= 2, "Bidirectional adjacent state transitions must use distinct Y lanes");
 
-  const flowHtml = renderDiagramHtml(bundle.diagrams.mssp_walkthrough, { seq: 12, tooltips: bundle.tooltips });
+  const flowHtml = renderDiagramHtml(bundle.diagrams.checkout_walkthrough, { seq: 12, tooltips: bundle.tooltips });
   assert.ok(flowHtml.includes('role="tab"'), "Interactive flow pills should expose role=tab");
   assert.ok(flowHtml.includes('aria-selected="true"'), "Active interactive flow pill should expose aria-selected=true");
 });

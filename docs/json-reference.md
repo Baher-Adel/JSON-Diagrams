@@ -55,23 +55,23 @@ Use for services, registries, adapters, network zones, and interface lollipop po
 ```json
 {
   "type": "component-diagram",
-  "title": "Enrichment Architecture",
-  "boundary": "«system» warden-backend",
+  "title": "Order Checkout Architecture",
+  "boundary": "«system» commerce-api",
   "legend": [{ "label": "Core", "tone": "cyan" }, { "label": "Adapters", "tone": "emerald" }],
   "rows": [
     [
-      { "id": "svc", "stereo": "component", "title": "EnrichmentService", "tone": "cyan", "lines": ["• Validates & caches", "! Bottleneck note"] },
-      { "id": "reg", "stereo": "registry", "title": "ProviderRegistry", "tone": "emerald", "tinted": true, "lines": ["• Dispatches by type_id"] }
+      { "id": "svc", "stereo": "component", "title": "OrderOrchestrator", "tone": "cyan", "lines": ["• Validates & reserves", "! Bottleneck note"] },
+      { "id": "ctx", "stereo": "object", "title": "PaymentContext", "tone": "amber", "tinted": true, "lines": ["• Scoped idempotency key"] }
     ],
     [
-      { "id": "vt", "stereo": "adapter", "title": "VirusTotal v3", "tone": "emerald", "lines": ["• Fixed public host"] },
-      { "id": "misp", "stereo": "adapter", "title": "MISP", "tone": "cyan", "lines": ["• Per-tenant URL + TLP"] }
+      { "id": "stripe", "stereo": "adapter", "title": "Stripe Gateway", "tone": "emerald", "lines": ["• Card authorize + capture"] },
+      { "id": "warehouse", "stereo": "adapter", "title": "Warehouse Service", "tone": "cyan", "lines": ["• Regional SKU reservation"] }
     ]
   ],
   "edges": [
-    { "from": "svc", "to": "reg", "label": "resolve", "tone": "cyan" },
-    { "from": "reg", "to": "vt", "interface": "IEnrichmentProvider", "tone": "emerald" },
-    { "from": "reg", "to": "misp", "interface": "ITlpAware", "tone": "cyan", "dashed": true }
+    { "from": "svc", "to": "ctx", "label": "binds per request", "tone": "amber" },
+    { "from": "svc", "to": "stripe", "interface": "IPaymentGateway", "tone": "emerald" },
+    { "from": "svc", "to": "warehouse", "interface": "IInventoryReserve", "tone": "cyan", "dashed": true }
   ]
 }
 ```
@@ -84,29 +84,29 @@ Use for data models, DB tables/schemas, Protocols, and object relationships.
 ```json
 {
   "type": "class-diagram",
-  "title": "Credential & Rate-Limiter Structure",
+  "title": "PaymentContext & RetryPolicy Structure",
   "rows": [
     [
       {
-        "id": "cred",
-        "stereo": "dataclass",
-        "title": "ResolvedProviderCredential",
+        "id": "ctx",
+        "stereo": "interface",
+        "title": "PaymentContext",
         "tone": "violet",
-        "fields": ["+ provider: str", "+ company_id: UUID", "+ api_key: SecretStr"],
+        "fields": ["+ orderId: string", "+ idempotencyKey: string", "+ currency: Currency"],
         "methods": []
       },
       {
-        "id": "lim",
-        "stereo": "Protocol",
-        "title": "RateLimiter",
+        "id": "policy",
+        "stereo": "class",
+        "title": "RetryPolicy",
         "tone": "cyan",
-        "fields": ["- _window: deque"],
-        "methods": ["+ async acquire() -> None"]
+        "fields": ["- maxAttempts: number"],
+        "methods": ["+ nextDelay(attempt): number"]
       }
     ]
   ],
   "relations": [
-    { "from": "cred", "to": "lim", "kind": "composes", "label": "1 per (provider, company)", "tone": "violet" }
+    { "from": "ctx", "to": "policy", "kind": "composes", "label": "1 per checkout request", "tone": "violet" }
   ]
 }
 ```
@@ -123,21 +123,21 @@ Use for time-ordered calls across actors, locks, transaction bands, and async ca
 ```json
 {
   "type": "sequence-diagram",
-  "title": "Per-Tenant Enrichment Request",
-  "actors": ["Analyst UI", "API", "Postgres", "VirusTotal"],
+  "title": "Placing Order #ORD-4021",
+  "actors": ["Storefront UI", "Commerce API", "PostgreSQL", "Stripe"],
   "items": [
-    { "from": "Analyst UI", "to": "API", "label": "1. POST /enrich", "tone": "cyan" },
+    { "from": "Storefront UI", "to": "Commerce API", "label": "1. POST /orders/checkout", "tone": "cyan" },
     {
-      "band": "Tenant Lock",
-      "label": "company_id = Bank A",
+      "band": "Transaction",
+      "label": "order_id = ORD-4021",
       "tone": "amber",
       "hops": [
-        { "from": "API", "to": "Postgres", "label": "2. Load key & cache", "tone": "amber" },
-        { "from": "Postgres", "to": "API", "label": "3. Miss + SecretStr", "async": true, "tone": "violet" }
+        { "from": "Commerce API", "to": "PostgreSQL", "label": "2. Lock cart & check key", "tone": "amber" },
+        { "from": "PostgreSQL", "to": "Commerce API", "label": "3. Draft order row", "async": true, "tone": "violet" }
       ]
     },
-    { "from": "API", "to": "VirusTotal", "label": "4. GET /ip_addresses/{ip}", "tone": "emerald" },
-    { "from": "VirusTotal", "to": "API", "label": "5. 200 stats", "async": true, "tone": "emerald" }
+    { "from": "Commerce API", "to": "Stripe", "label": "4. POST /v1/charges", "tone": "emerald" },
+    { "from": "Stripe", "to": "Commerce API", "label": "5. 200 ch_91a4", "async": true, "tone": "emerald" }
   ]
 }
 ```
@@ -145,24 +145,24 @@ Use for time-ordered calls across actors, locks, transaction bands, and async ca
 Set `"from": "API", "to": "API"` for a self-call loop.
 
 ### D. `state-diagram`
-Use for cache lifecycles, job state machines, and retry/error transitions.
+Use for order lifecycles, job state machines, and retry/error transitions.
 
 ```json
 {
   "type": "state-diagram",
-  "title": "Enrichment Cache Row Lifecycle",
+  "title": "Order Fulfillment Lifecycle",
   "columns": 4,
   "states": [
-    { "id": "miss", "label": "Cache Miss", "kind": "initial", "detail": "No row", "tone": "cyan" },
-    { "id": "fresh", "label": "Fresh Hit", "kind": "terminal", "detail": "now < ttl", "tone": "emerald" },
-    { "id": "stale", "label": "Stale", "kind": "normal", "detail": "Provider outage", "tone": "amber" },
-    { "id": "err", "label": "503 Error", "kind": "error", "detail": "Past stale cap", "tone": "rose" }
+    { "id": "draft", "label": "Draft Cart", "kind": "initial", "detail": "Awaiting checkout", "tone": "cyan" },
+    { "id": "paid", "label": "Confirmed", "kind": "terminal", "detail": "Captured + reserved", "tone": "emerald" },
+    { "id": "hold", "label": "Retry Hold", "kind": "normal", "detail": "Gateway timeout", "tone": "amber" },
+    { "id": "cancelled", "label": "Cancelled", "kind": "error", "detail": "Stock released", "tone": "rose" }
   ],
   "transitions": [
-    { "from": "miss", "to": "fresh", "label": "200 ok", "tone": "emerald" },
-    { "from": "fresh", "to": "fresh", "label": "force_refresh", "tone": "cyan" },
-    { "from": "fresh", "to": "stale", "label": "outage", "tone": "amber", "dashed": true },
-    { "from": "stale", "to": "err", "label": "expired", "tone": "rose" }
+    { "from": "draft", "to": "paid", "label": "capture 200", "tone": "emerald" },
+    { "from": "paid", "to": "paid", "label": "idempotent retry", "tone": "cyan" },
+    { "from": "paid", "to": "hold", "label": "settlement pending", "tone": "amber", "dashed": true },
+    { "from": "hold", "to": "cancelled", "label": "retry cap reached", "tone": "rose" }
   ]
 }
 ```
@@ -173,18 +173,18 @@ Zero-SVG horizontal branch lanes that scroll/stack cleanly on mobile.
 ```json
 {
   "type": "flow-lanes",
-  "title": "Egress Gate Branches",
+  "title": "Fraud & Risk Gate Branches",
   "lanes": [
     {
       "nodes": [
-        { "title": "Public IP", "detail": "185.220.101.4", "tone": "cyan", "edge": "allow" },
-        { "title": "Provider Pool", "detail": "VirusTotal + MISP", "tone": "emerald" }
+        { "title": "Low-Risk Order", "detail": "Score 12 / 100", "tone": "cyan", "edge": "allow" },
+        { "title": "Instant Capture", "detail": "Stripe + Warehouse", "tone": "emerald" }
       ]
     },
     {
       "nodes": [
-        { "title": "Private RFC1918", "detail": "10.0.4.12", "tone": "amber", "edge": "refuse", "dashed": true },
-        { "title": "422 Refused", "detail": "No packet leaves box", "tone": "rose" }
+        { "title": "High-Risk Order", "detail": "Score 91 / 100", "tone": "amber", "edge": "hold", "dashed": true },
+        { "title": "Manual Review", "detail": "No automatic capture", "tone": "rose" }
       ]
     }
   ]
@@ -201,17 +201,17 @@ Step-by-step scenario walkthrough with `Prev` / `Next` controls, step pills, and
 ```json
 {
   "type": "interactive-flow",
-  "title": "MSSP Tenant Switch Walkthrough",
+  "title": "Idempotent Checkout Walkthrough",
   "steps": [
     {
-      "label": "Bank A",
-      "title": "Step 1: Assume Bank A",
-      "badge": "Acting token",
+      "label": "Reserve Stock",
+      "title": "Step 1: Reserve Warehouse Stock",
+      "badge": "Soft lock",
       "tone": "cyan",
-      "description": "Mints acting token for Bank A and runs [[enrich_method]].",
-      "bullets": ["Audit log records TENANT_CROSS_ACCESS."],
+      "description": "Locks inventory and runs [[checkout_method]].",
+      "bullets": ["Prevents overselling during flash sales."],
       "stateTitle": "Request Context",
-      "state": "company_id: bank-a\nproviders: [virustotal, misp]"
+      "state": "order_id: ORD-4021\nwarehouse: eu-west-1"
     }
   ]
 }
@@ -223,25 +223,25 @@ Faux browser/app UI preview comparing panel states, fields, and enabled/disabled
 ```json
 {
   "type": "ui-mockup",
-  "title": "Analyst Observable Drawer",
-  "url": "https://app.local/incidents/INC-4021",
-  "badge": "Before vs After",
+  "title": "Checkout Summary Panel",
+  "url": "https://shop.example.com/checkout/ORD-4021",
+  "badge": "State Diff",
   "tone": "violet",
   "panels": [
     {
-      "title": "Bank A (Configured)",
-      "badge": "enrichable: true",
+      "title": "Order #ORD-4021 (Ready)",
+      "badge": "in_stock: true",
       "tone": "emerald",
-      "note": "Buttons stay active.",
-      "fields": [{ "label": "Verdict", "value": "Malicious (6)" }],
-      "actions": [{ "label": "Enrich", "tone": "cyan" }]
+      "note": "Checkout actions stay active.",
+      "fields": [{ "label": "Total", "value": "$129.00 USD" }],
+      "actions": [{ "label": "Place Order", "tone": "cyan" }]
     },
     {
-      "title": "Bank B (No Key)",
-      "badge": "enrichable: false",
+      "title": "Order #ORD-4022 (Backordered)",
+      "badge": "in_stock: false",
       "tone": "rose",
-      "note": "Enrich button disabled.",
-      "actions": [{ "label": "Enrich", "tone": "rose", "disabled": true }]
+      "note": "Place Order button disabled.",
+      "actions": [{ "label": "Place Order", "tone": "rose", "disabled": true }]
     }
   ]
 }
@@ -267,17 +267,17 @@ Define reusable tooltips on any diagram (or in a `--data bundle.json` file) and 
 
 ```json
 "tooltips": {
-  "enrich_method": {
+  "checkout_method": {
     "kind": "method",
-    "label": "ObservableEnrichmentService.enrich()",
-    "source": "src/app/services/observable_enrichment_service.py:345",
+    "label": "OrderOrchestrator.placeOrder()",
+    "source": "src/orders/order_orchestrator.ts:142",
     "tone": "cyan",
     "hover": "Short 1-2 sentence overview shown immediately on hover.",
     "detail": {
-      "signature": "async def enrich(self, obs: Observable) -> EnrichedObservableView",
+      "signature": "async placeOrder(cart: Cart, ctx: PaymentContext): Promise<OrderReceipt>",
       "summary": "Expanded explanation shown on click.",
-      "bullets": ["Validates public scope before network I/O."],
-      "diagram": { "type": "sequence-diagram", "actors": ["Caller", "Service"], "items": [] }
+      "bullets": ["Checks idempotency key before charging the card."],
+      "diagram": { "type": "sequence-diagram", "actors": ["Caller", "Orchestrator"], "items": [] }
     }
   }
 }

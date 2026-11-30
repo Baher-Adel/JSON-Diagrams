@@ -1,0 +1,50 @@
+{
+  "type": "component-diagram",
+  "title": "Order Orchestrator & Provider Adapters",
+  "boundary": "«system» commerce-api",
+  "legend": [
+    { "label": "Orchestrator", "tone": "cyan" },
+    { "label": "Context & Policy", "tone": "amber" },
+    { "label": "External Adapters", "tone": "emerald" }
+  ],
+  "rows": [
+    [
+      {
+        "id": "svc",
+        "stereo": "component",
+        "title": "OrderOrchestrator",
+        "tone": "cyan",
+        "lines": ["• Entry: placeOrder() / refund()", "• Enforces idempotency + stock gate"]
+      },
+      {
+        "id": "ctx",
+        "stereo": "object",
+        "title": "PaymentContext",
+        "tone": "amber",
+        "lines": ["• Scoped idempotency key", "• Per-gateway RetryPolicy"]
+      }
+    ],
+    [
+      {
+        "id": "stripe",
+        "stereo": "adapter",
+        "title": "Stripe Gateway",
+        "tone": "emerald",
+        "lines": ["• Card authorize + capture", "• Webhook signature verifier"]
+      },
+      {
+        "id": "warehouse",
+        "stereo": "adapter",
+        "title": "Warehouse Service",
+        "tone": "cyan",
+        "lines": ["• Regional SKU reservation", "• Emits dispatch tracking events"]
+      }
+    ]
+  ],
+  "edges": [
+    { "from": "svc", "to": "ctx", "label": "binds per request", "tone": "amber" },
+    { "from": "svc", "to": "stripe", "interface": "IPaymentGateway", "tone": "emerald" },
+    { "from": "svc", "to": "warehouse", "interface": "IInventoryReserve", "tone": "cyan", "dashed": true }
+  ],
+  "caption": "Click [[checkout_method]] or [[payment_context]] to inspect pre-generated flows and class diagrams."
+}

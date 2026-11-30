@@ -1,66 +1,66 @@
 {
   "tooltips": {
-    "enrich_method": {
+    "checkout_method": {
       "kind": "method",
-      "label": "ObservableEnrichmentService.enrich()",
-      "source": "src/app/services/observable_enrichment_service.py:345",
+      "label": "OrderOrchestrator.placeOrder()",
+      "source": "src/orders/order_orchestrator.ts:142",
       "tone": "cyan",
-      "hover": "Validates one observable, checks the acting company's cache row, enforces force-refresh rate limits, fans out across matching providers, and persists the OCSF reputation.",
+      "hover": "Validates cart items, reserves warehouse stock inside a transaction, authorizes payment with an idempotency key, and persists the confirmed order.",
       "detail": {
-        "signature": "async def enrich(self, obs: Observable, *, company_id: UUID, force_refresh: bool = False, credential: ResolvedProviderCredential | None) -> EnrichedObservableView",
-        "summary": "Single orchestration entry point shared by the REST API, AI agent tool, and hourly background refresh worker.",
+        "signature": "async placeOrder(cart: Cart, ctx: PaymentContext): Promise<OrderReceipt>",
+        "summary": "Single checkout entry point shared by the storefront API, mobile checkout, and subscription renewal worker.",
         "bullets": [
-          "Checks format validation and public-only egress gate before any outbound HTTP call.",
-          "Serves fresh cache hits immediately; falls back to stale cache within tolerance if all providers fail."
+          "Checks idempotency key before invoking any external payment gateway.",
+          "Releases inventory reservation automatically if card capture fails past the retry window."
         ],
         "diagram": {
           "type": "sequence-diagram",
-          "title": "enrich() internal call sequence",
-          "actors": ["Caller", "Service", "Cache Repo", "Providers"],
+          "title": "placeOrder() internal call sequence",
+          "actors": ["Caller", "Orchestrator", "Order DB", "Gateways"],
           "items": [
-            { "from": "Caller", "to": "Service", "label": "enrich(obs, company_id)", "tone": "cyan" },
-            { "from": "Service", "to": "Cache Repo", "label": "lookup(company_id, type_id, hash)", "tone": "violet" },
-            { "from": "Service", "to": "Providers", "label": "asyncio.gather(lookup)", "tone": "emerald" },
-            { "from": "Providers", "to": "Service", "label": "OCSF Enrichments[]", "async": true, "tone": "emerald" },
-            { "from": "Service", "to": "Cache Repo", "label": "upsert(company_id, reputation)", "tone": "violet" }
+            { "from": "Caller", "to": "Orchestrator", "label": "placeOrder(cart, ctx)", "tone": "cyan" },
+            { "from": "Orchestrator", "to": "Order DB", "label": "findByIdempotencyKey(key)", "tone": "violet" },
+            { "from": "Orchestrator", "to": "Gateways", "label": "Promise.all([reserve, charge])", "tone": "emerald" },
+            { "from": "Gateways", "to": "Orchestrator", "label": "Reservation + ChargeReceipt", "async": true, "tone": "emerald" },
+            { "from": "Orchestrator", "to": "Order DB", "label": "commitOrder(receipt)", "tone": "violet" }
           ]
         }
       }
     },
-    "resolved_credential": {
+    "payment_context": {
       "kind": "object",
-      "label": "ResolvedProviderCredential",
-      "source": "src/app/services/observables/enrichment/credentials.py:185",
+      "label": "PaymentContext",
+      "source": "src/orders/payment_context.ts:48",
       "tone": "violet",
-      "hover": "Frozen dataclass holding one company's decrypted SecretStr API key and live per-loop rate window.",
+      "hover": "Immutable request context carrying the idempotency key, currency code, and per-gateway retry policy.",
       "detail": {
-        "signature": "@dataclass(frozen=True)\nclass ResolvedProviderCredential:\n    provider: str\n    company_id: UUID\n    api_key: SecretStr\n    rate_limiter: RateLimiter",
-        "summary": "Passed per call into stateless process-shared providers so key rotation applies immediately without cache invalidation.",
+        "signature": "interface PaymentContext {\n  readonly orderId: string;\n  readonly idempotencyKey: string;\n  readonly currency: \"USD\" | \"EUR\";\n  readonly retryPolicy: RetryPolicy;\n}",
+        "summary": "Passed per call into stateless payment adapters so retry budgets and idempotency keys stay isolated per checkout attempt.",
         "diagram": {
           "type": "class-diagram",
-          "title": "Credential & Rate Limiter Structure",
+          "title": "PaymentContext & RetryPolicy Structure",
           "rows": [
             [
               {
-                "id": "cred",
-                "stereo": "dataclass",
-                "title": "ResolvedProviderCredential",
+                "id": "ctx",
+                "stereo": "interface",
+                "title": "PaymentContext",
                 "tone": "violet",
-                "fields": ["+ provider: str", "+ company_id: UUID", "+ api_key: SecretStr", "+ rate_limiter: RateLimiter"],
+                "fields": ["+ orderId: string", "+ idempotencyKey: string", "+ currency: Currency", "+ retryPolicy: RetryPolicy"],
                 "methods": []
               },
               {
-                "id": "lim",
-                "stereo": "Protocol",
-                "title": "RateLimiter",
+                "id": "policy",
+                "stereo": "class",
+                "title": "RetryPolicy",
                 "tone": "cyan",
-                "fields": ["- _minute_window: deque"],
-                "methods": ["+ async acquire() -> None"]
+                "fields": ["- maxAttempts: number", "- baseDelayMs: number"],
+                "methods": ["+ nextDelay(attempt): number"]
               }
             ]
           ],
           "relations": [
-            { "from": "cred", "to": "lim", "kind": "composes", "label": "1 per (provider, company)", "tone": "violet" }
+            { "from": "ctx", "to": "policy", "kind": "composes", "label": "1 per checkout request", "tone": "violet" }
           ]
         }
       }
@@ -69,111 +69,111 @@
   "diagrams": {
     "request_sequence": {
       "type": "sequence-diagram",
-      "title": "Behavioral Sequence · Enriching 185.220.101.4 for Bank A",
-      "actors": ["Analyst UI", "Warden API", "PostgreSQL", "VirusTotal / MISP"],
+      "title": "Behavioral Sequence · Placing Order #ORD-4021",
+      "actors": ["Storefront UI", "Commerce API", "PostgreSQL", "Stripe / Warehouse"],
       "items": [
-        { "from": "Analyst UI", "to": "Warden API", "label": "1. POST /observables/enrichments", "tone": "cyan" },
+        { "from": "Storefront UI", "to": "Commerce API", "label": "1. POST /orders/checkout", "tone": "cyan" },
         {
-          "band": "Tenant Scope",
-          "label": "Server-derived company_id = Bank A",
+          "band": "Transaction Scope",
+          "label": "Idempotent TX · order_id = ORD-4021",
           "tone": "amber",
           "hops": [
-            { "from": "Warden API", "to": "PostgreSQL", "label": "2. Resolve encrypted creds & cache", "tone": "amber" },
-            { "from": "PostgreSQL", "to": "Warden API", "label": "3. Cache miss + SecretStr", "async": true, "tone": "violet" }
+            { "from": "Commerce API", "to": "PostgreSQL", "label": "2. Lock cart & check key", "tone": "amber" },
+            { "from": "PostgreSQL", "to": "Commerce API", "label": "3. New key + draft row", "async": true, "tone": "violet" }
           ]
         },
-        { "from": "Warden API", "to": "VirusTotal / MISP", "label": "4. Parallel lookup (per-call key)", "tone": "emerald" },
-        { "from": "VirusTotal / MISP", "to": "Warden API", "label": "5. 7/72 AV + MISP TLP:GREEN", "async": true, "tone": "emerald" },
-        { "from": "Warden API", "to": "PostgreSQL", "label": "6. Upsert Bank A row", "tone": "violet" },
-        { "from": "Warden API", "to": "Analyst UI", "label": "7. 200 EnrichedObservableView", "async": true, "tone": "cyan" }
+        { "from": "Commerce API", "to": "Stripe / Warehouse", "label": "4. Reserve stock + authorize card", "tone": "emerald" },
+        { "from": "Stripe / Warehouse", "to": "Commerce API", "label": "5. 200 reserved + ch_91a4", "async": true, "tone": "emerald" },
+        { "from": "Commerce API", "to": "PostgreSQL", "label": "6. Commit confirmed order", "tone": "violet" },
+        { "from": "Commerce API", "to": "Storefront UI", "label": "7. 201 OrderReceipt", "async": true, "tone": "cyan" }
       ],
       "caption": "Generated from `diagrams.request_sequence` inside `bundle.json`."
     },
-    "cache_state": {
+    "order_state": {
       "type": "state-diagram",
-      "title": "Behavioral State Machine · Enrichment Cache Lifecycle",
+      "title": "Behavioral State Machine · Order Fulfillment Lifecycle",
       "columns": 4,
       "states": [
-        { "id": "miss", "label": "Cache Miss", "kind": "initial", "detail": "No row for company", "tone": "cyan" },
-        { "id": "fresh", "label": "Fresh Hit", "kind": "terminal", "detail": "now < ttl_expires_at", "tone": "emerald" },
-        { "id": "stale", "label": "Stale Fallback", "kind": "normal", "detail": "All providers failed", "tone": "amber" },
-        { "id": "error", "label": "503 Unavailable", "kind": "error", "detail": "Past stale window", "tone": "rose" }
+        { "id": "draft", "label": "Draft Cart", "kind": "initial", "detail": "Awaiting checkout", "tone": "cyan" },
+        { "id": "paid", "label": "Confirmed", "kind": "terminal", "detail": "Captured + reserved", "tone": "emerald" },
+        { "id": "hold", "label": "Retry Hold", "kind": "normal", "detail": "Gateway timeout", "tone": "amber" },
+        { "id": "cancelled", "label": "Cancelled", "kind": "error", "detail": "Stock released", "tone": "rose" }
       ],
       "transitions": [
-        { "from": "miss", "to": "fresh", "label": "provider 200", "tone": "emerald" },
-        { "from": "fresh", "to": "fresh", "label": "force_refresh ok", "tone": "cyan" },
-        { "from": "fresh", "to": "stale", "label": "TTL expired + outage", "tone": "amber", "dashed": true },
-        { "from": "stale", "to": "error", "label": "past stale cap", "tone": "rose" },
-        { "from": "stale", "to": "fresh", "label": "refresh recovers", "tone": "emerald" }
+        { "from": "draft", "to": "paid", "label": "capture 200", "tone": "emerald" },
+        { "from": "paid", "to": "paid", "label": "idempotent retry", "tone": "cyan" },
+        { "from": "paid", "to": "hold", "label": "settlement pending", "tone": "amber", "dashed": true },
+        { "from": "hold", "to": "cancelled", "label": "retry cap reached", "tone": "rose" },
+        { "from": "hold", "to": "paid", "label": "webhook settles", "tone": "emerald" }
       ]
     },
-    "mssp_walkthrough": {
+    "checkout_walkthrough": {
       "type": "interactive-flow",
-      "title": "Interactive Flow · MSSP Bank A vs. Bank B Isolation",
+      "title": "Interactive Flow · Idempotent Checkout & Fallback",
       "steps": [
         {
-          "label": "Assume Bank A",
-          "title": "Step 1: Operator assumes Bank A",
-          "badge": "Acting token",
+          "label": "Reserve Stock",
+          "title": "Step 1: Reserve regional warehouse stock",
+          "badge": "Soft lock · 10m",
           "tone": "cyan",
-          "description": "Mints an acting token via `POST /platform/assume-tenant` and binds `company_id = Bank A` server-side.",
-          "bullets": ["Logs `TENANT_CROSS_ACCESS` audit event."],
-          "stateTitle": "Acting Context",
-          "state": "acting_company_id: bank-a-uuid\nproviders: [\"virustotal\", \"misp\"]"
+          "description": "Locks requested SKU quantities via `POST /inventory/reservations` with a 10-minute expiration window.",
+          "bullets": ["Prevents overselling during concurrent flash sales."],
+          "stateTitle": "Reservation Payload",
+          "state": "order_id: \"ORD-4021\"\nwarehouse: \"eu-west-1\"\nitems: [{ sku: \"KB-84\", qty: 1 }]"
         },
         {
-          "label": "Enrich IP",
-          "title": "Step 2: Run enrich() with per-call credentials",
-          "badge": "Fan-out",
+          "label": "Charge Card",
+          "title": "Step 2: Run placeOrder() with idempotency key",
+          "badge": "Authorized",
           "tone": "emerald",
-          "description": "[[enrich_method]] executes with Bank A's [[resolved_credential]] and stores the result only under Bank A's cache key.",
-          "stateTitle": "Persisted Cache Row",
-          "state": "{\n  \"company_id\": \"bank-a-uuid\",\n  \"value\": \"185.220.101.4\",\n  \"score\": \"Malicious\"\n}"
+          "description": "[[checkout_method]] executes with [[payment_context]] and commits the order receipt once capture succeeds.",
+          "stateTitle": "Order Receipt",
+          "state": "{\n  \"order_id\": \"ORD-4021\",\n  \"charge_id\": \"ch_91a4\",\n  \"status\": \"confirmed\"\n}"
         },
         {
-          "label": "Switch to Bank B",
-          "title": "Step 3: Switch to Bank B (no provider key)",
-          "badge": "Fail closed · 503",
+          "label": "Out-of-Stock Guard",
+          "title": "Step 3: Fail closed when stock is depleted",
+          "badge": "Conflict · 409",
           "tone": "rose",
-          "description": "Bank B never reads Bank A's cache row and receives HTTP 503 `observable.provider_not_configured`.",
+          "description": "If inventory hits zero before reservation commits, checkout aborts without charging the payment method.",
           "stateTitle": "API Response",
-          "state": "HTTP 503 Service Unavailable\ncode: \"observable.provider_not_configured\""
+          "state": "HTTP 409 Conflict\ncode: \"inventory.out_of_stock\""
         }
       ]
     },
-    "analyst_ui": {
+    "checkout_ui": {
       "type": "ui-mockup",
-      "title": "UI Component Preview · Analyst Observable Drawer",
-      "url": "https://warden.local/incidents/INC-4021/observables",
+      "title": "UI Component Preview · Checkout Summary Panel",
+      "url": "https://shop.example.com/checkout/ORD-4021",
       "badge": "UI State Diff",
       "tone": "violet",
       "panels": [
         {
-          "title": "Bank A · Configured",
-          "badge": "enrichable: true",
+          "title": "Order #ORD-4021 · Ready",
+          "badge": "in_stock: true",
           "tone": "emerald",
-          "note": "Tenant holds active VirusTotal + MISP credentials.",
+          "note": "Regional warehouse holds inventory and payment method is verified.",
           "fields": [
-            { "label": "Observable", "value": "185.220.101.4" },
-            { "label": "Verdict", "value": "Malicious (6)" }
+            { "label": "Item", "value": "Mechanical Keyboard (KB-84)" },
+            { "label": "Total", "value": "$129.00 USD" }
           ],
           "actions": [
-            { "label": "Enrich Now", "tone": "cyan" },
-            { "label": "Force Refresh", "tone": "emerald" }
+            { "label": "Place Order", "tone": "cyan" },
+            { "label": "Express Pay", "tone": "emerald" }
           ]
         },
         {
-          "title": "Bank B · Unconfigured",
-          "badge": "enrichable: false",
+          "title": "Order #ORD-4022 · Backordered",
+          "badge": "in_stock: false",
           "tone": "rose",
-          "note": "No credential stored; Bank A's cache stays hidden.",
+          "note": "Inventory depleted; checkout stays disabled until restock.",
           "fields": [
-            { "label": "Observable", "value": "185.220.101.4" },
-            { "label": "Verdict", "value": "Unenriched" }
+            { "label": "Item", "value": "Mechanical Keyboard (KB-84)" },
+            { "label": "Status", "value": "Out of Stock" }
           ],
           "actions": [
-            { "label": "Enrich Now", "tone": "rose", "disabled": true },
-            { "label": "Configure Provider", "tone": "amber" }
+            { "label": "Place Order", "tone": "rose", "disabled": true },
+            { "label": "Notify Me", "tone": "amber" }
           ]
         }
       ]

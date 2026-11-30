@@ -53,7 +53,7 @@ Place `<json-diagram>` tags inside any HTML file (see [`examples/host-page.html`
 </head>
 <body>
   <!-- Load from external JSON file -->
-  <json-diagram src="./diagrams/enrichment-components.json" />
+  <json-diagram src="./diagrams/order-components.json" />
 
   <!-- Load by key from --data bundle.json -->
   <json-diagram name="request_sequence" />
@@ -105,7 +105,7 @@ Include `tokens.css`, `components.css`, and `src/browser.mjs` in any page served
 <link rel="stylesheet" href="../src/css/tokens.css" />
 <link rel="stylesheet" href="../src/css/components.css" />
 
-<json-diagram src="./diagrams/enrichment-components.json"></json-diagram>
+<json-diagram src="./diagrams/order-components.json"></json-diagram>
 
 <script type="module" src="../src/browser.mjs"></script>
 ```

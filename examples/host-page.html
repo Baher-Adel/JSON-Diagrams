@@ -69,31 +69,31 @@
     </script>
 
     <!-- 1. Injected from external JSON file via src="..." -->
-    <json-diagram id="enrichment-components" src="./diagrams/enrichment-components.json" />
+    <json-diagram id="order-components" src="./diagrams/order-components.json" />
 
     <!-- 2. Injected by name from --data bundle.json -->
     <json-diagram name="request_sequence" />
-    <json-diagram name="cache_state" />
-    <json-diagram name="mssp_walkthrough" />
-    <json-diagram name="analyst_ui" />
+    <json-diagram name="order_state" />
+    <json-diagram name="checkout_walkthrough" />
+    <json-diagram name="checkout_ui" />
 
     <!-- 3. Injected from inline JSON inside the custom tag -->
     <json-diagram id="inline-lanes">
       <script type="application/json">
         {
           "type": "flow-lanes",
-          "title": "Inline JSON Tag · Egress Gate Branches",
+          "title": "Inline JSON Tag · Fraud & Risk Gate",
           "lanes": [
             {
               "nodes": [
-                { "title": "Public Observable", "detail": "185.220.101.4", "tone": "cyan", "edge": "allow" },
-                { "title": "Cloud & MISP Pool", "detail": "VirusTotal + MISP", "tone": "emerald" }
+                { "title": "Low-Risk Order", "detail": "Score 12 / 100", "tone": "cyan", "edge": "allow" },
+                { "title": "Instant Capture", "detail": "Stripe + Warehouse", "tone": "emerald" }
               ]
             },
             {
               "nodes": [
-                { "title": "Private RFC1918 IP", "detail": "10.12.4.8", "tone": "amber", "edge": "refuse", "dashed": true },
-                { "title": "422 Not Enrichable", "detail": "Zero outbound packets", "tone": "rose" }
+                { "title": "High-Risk Order", "detail": "Score 91 / 100", "tone": "amber", "edge": "hold", "dashed": true },
+                { "title": "Manual Review Queue", "detail": "No automatic capture", "tone": "rose" }
               ]
             }
           ]
