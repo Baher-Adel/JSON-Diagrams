@@ -1,0 +1,182 @@
+{
+  "tooltips": {
+    "enrich_method": {
+      "kind": "method",
+      "label": "ObservableEnrichmentService.enrich()",
+      "source": "src/app/services/observable_enrichment_service.py:345",
+      "tone": "cyan",
+      "hover": "Validates one observable, checks the acting company's cache row, enforces force-refresh rate limits, fans out across matching providers, and persists the OCSF reputation.",
+      "detail": {
+        "signature": "async def enrich(self, obs: Observable, *, company_id: UUID, force_refresh: bool = False, credential: ResolvedProviderCredential | None) -> EnrichedObservableView",
+        "summary": "Single orchestration entry point shared by the REST API, AI agent tool, and hourly background refresh worker.",
+        "bullets": [
+          "Checks format validation and public-only egress gate before any outbound HTTP call.",
+          "Serves fresh cache hits immediately; falls back to stale cache within tolerance if all providers fail."
+        ],
+        "diagram": {
+          "type": "sequence-diagram",
+          "title": "enrich() internal call sequence",
+          "actors": ["Caller", "Service", "Cache Repo", "Providers"],
+          "items": [
+            { "from": "Caller", "to": "Service", "label": "enrich(obs, company_id)", "tone": "cyan" },
+            { "from": "Service", "to": "Cache Repo", "label": "lookup(company_id, type_id, hash)", "tone": "violet" },
+            { "from": "Service", "to": "Providers", "label": "asyncio.gather(lookup)", "tone": "emerald" },
+            { "from": "Providers", "to": "Service", "label": "OCSF Enrichments[]", "async": true, "tone": "emerald" },
+            { "from": "Service", "to": "Cache Repo", "label": "upsert(company_id, reputation)", "tone": "violet" }
+          ]
+        }
+      }
+    },
+    "resolved_credential": {
+      "kind": "object",
+      "label": "ResolvedProviderCredential",
+      "source": "src/app/services/observables/enrichment/credentials.py:185",
+      "tone": "violet",
+      "hover": "Frozen dataclass holding one company's decrypted SecretStr API key and live per-loop rate window.",
+      "detail": {
+        "signature": "@dataclass(frozen=True)\nclass ResolvedProviderCredential:\n    provider: str\n    company_id: UUID\n    api_key: SecretStr\n    rate_limiter: RateLimiter",
+        "summary": "Passed per call into stateless process-shared providers so key rotation applies immediately without cache invalidation.",
+        "diagram": {
+          "type": "class-diagram",
+          "title": "Credential & Rate Limiter Structure",
+          "rows": [
+            [
+              {
+                "id": "cred",
+                "stereo": "dataclass",
+                "title": "ResolvedProviderCredential",
+                "tone": "violet",
+                "fields": ["+ provider: str", "+ company_id: UUID", "+ api_key: SecretStr", "+ rate_limiter: RateLimiter"],
+                "methods": []
+              },
+              {
+                "id": "lim",
+                "stereo": "Protocol",
+                "title": "RateLimiter",
+                "tone": "cyan",
+                "fields": ["- _minute_window: deque"],
+                "methods": ["+ async acquire() -> None"]
+              }
+            ]
+          ],
+          "relations": [
+            { "from": "cred", "to": "lim", "kind": "composes", "label": "1 per (provider, company)", "tone": "violet" }
+          ]
+        }
+      }
+    }
+  },
+  "diagrams": {
+    "request_sequence": {
+      "type": "sequence-diagram",
+      "title": "Behavioral Sequence · Enriching 185.220.101.4 for Bank A",
+      "actors": ["Analyst UI", "Warden API", "PostgreSQL", "VirusTotal / MISP"],
+      "items": [
+        { "from": "Analyst UI", "to": "Warden API", "label": "1. POST /observables/enrichments", "tone": "cyan" },
+        {
+          "band": "Tenant Scope",
+          "label": "Server-derived company_id = Bank A",
+          "tone": "amber",
+          "hops": [
+            { "from": "Warden API", "to": "PostgreSQL", "label": "2. Resolve encrypted creds & cache", "tone": "amber" },
+            { "from": "PostgreSQL", "to": "Warden API", "label": "3. Cache miss + SecretStr", "async": true, "tone": "violet" }
+          ]
+        },
+        { "from": "Warden API", "to": "VirusTotal / MISP", "label": "4. Parallel lookup (per-call key)", "tone": "emerald" },
+        { "from": "VirusTotal / MISP", "to": "Warden API", "label": "5. 7/72 AV + MISP TLP:GREEN", "async": true, "tone": "emerald" },
+        { "from": "Warden API", "to": "PostgreSQL", "label": "6. Upsert Bank A row", "tone": "violet" },
+        { "from": "Warden API", "to": "Analyst UI", "label": "7. 200 EnrichedObservableView", "async": true, "tone": "cyan" }
+      ],
+      "caption": "Generated from `diagrams.request_sequence` inside `bundle.json`."
+    },
+    "cache_state": {
+      "type": "state-diagram",
+      "title": "Behavioral State Machine · Enrichment Cache Lifecycle",
+      "columns": 4,
+      "states": [
+        { "id": "miss", "label": "Cache Miss", "kind": "initial", "detail": "No row for company", "tone": "cyan" },
+        { "id": "fresh", "label": "Fresh Hit", "kind": "terminal", "detail": "now < ttl_expires_at", "tone": "emerald" },
+        { "id": "stale", "label": "Stale Fallback", "kind": "normal", "detail": "All providers failed", "tone": "amber" },
+        { "id": "error", "label": "503 Unavailable", "kind": "error", "detail": "Past stale window", "tone": "rose" }
+      ],
+      "transitions": [
+        { "from": "miss", "to": "fresh", "label": "provider 200", "tone": "emerald" },
+        { "from": "fresh", "to": "fresh", "label": "force_refresh ok", "tone": "cyan" },
+        { "from": "fresh", "to": "stale", "label": "TTL expired + outage", "tone": "amber", "dashed": true },
+        { "from": "stale", "to": "error", "label": "past stale cap", "tone": "rose" },
+        { "from": "stale", "to": "fresh", "label": "refresh recovers", "tone": "emerald" }
+      ]
+    },
+    "mssp_walkthrough": {
+      "type": "interactive-flow",
+      "title": "Interactive Flow · MSSP Bank A vs. Bank B Isolation",
+      "steps": [
+        {
+          "label": "Assume Bank A",
+          "title": "Step 1: Operator assumes Bank A",
+          "badge": "Acting token",
+          "tone": "cyan",
+          "description": "Mints an acting token via `POST /platform/assume-tenant` and binds `company_id = Bank A` server-side.",
+          "bullets": ["Logs `TENANT_CROSS_ACCESS` audit event."],
+          "stateTitle": "Acting Context",
+          "state": "acting_company_id: bank-a-uuid\nproviders: [\"virustotal\", \"misp\"]"
+        },
+        {
+          "label": "Enrich IP",
+          "title": "Step 2: Run enrich() with per-call credentials",
+          "badge": "Fan-out",
+          "tone": "emerald",
+          "description": "[[enrich_method]] executes with Bank A's [[resolved_credential]] and stores the result only under Bank A's cache key.",
+          "stateTitle": "Persisted Cache Row",
+          "state": "{\n  \"company_id\": \"bank-a-uuid\",\n  \"value\": \"185.220.101.4\",\n  \"score\": \"Malicious\"\n}"
+        },
+        {
+          "label": "Switch to Bank B",
+          "title": "Step 3: Switch to Bank B (no provider key)",
+          "badge": "Fail closed · 503",
+          "tone": "rose",
+          "description": "Bank B never reads Bank A's cache row and receives HTTP 503 `observable.provider_not_configured`.",
+          "stateTitle": "API Response",
+          "state": "HTTP 503 Service Unavailable\ncode: \"observable.provider_not_configured\""
+        }
+      ]
+    },
+    "analyst_ui": {
+      "type": "ui-mockup",
+      "title": "UI Component Preview · Analyst Observable Drawer",
+      "url": "https://warden.local/incidents/INC-4021/observables",
+      "badge": "UI State Diff",
+      "tone": "violet",
+      "panels": [
+        {
+          "title": "Bank A · Configured",
+          "badge": "enrichable: true",
+          "tone": "emerald",
+          "note": "Tenant holds active VirusTotal + MISP credentials.",
+          "fields": [
+            { "label": "Observable", "value": "185.220.101.4" },
+            { "label": "Verdict", "value": "Malicious (6)" }
+          ],
+          "actions": [
+            { "label": "Enrich Now", "tone": "cyan" },
+            { "label": "Force Refresh", "tone": "emerald" }
+          ]
+        },
+        {
+          "title": "Bank B · Unconfigured",
+          "badge": "enrichable: false",
+          "tone": "rose",
+          "note": "No credential stored; Bank A's cache stays hidden.",
+          "fields": [
+            { "label": "Observable", "value": "185.220.101.4" },
+            { "label": "Verdict", "value": "Unenriched" }
+          ],
+          "actions": [
+            { "label": "Enrich Now", "tone": "rose", "disabled": true },
+            { "label": "Configure Provider", "tone": "amber" }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-jds-style="obsidian" data-jds-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>json-diagram-sdk · Live Browser Web Component Example</title>
+  <link rel="stylesheet" href="../src/css/tokens.css" />
+  <link rel="stylesheet" href="../src/css/components.css" />
+  <style>
+    body { margin: 0; background: var(--jds-bg); color: var(--jds-ink); font-family: var(--jds-font-sans); padding: 2rem; }
+    .demo-stack { max-width: 64rem; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem; }
+  </style>
+</head>
+<body>
+  <div class="demo-stack">
+    <h1>Browser Web Component Mode (Zero Build Step)</h1>
+
+    <!-- Fetches JSON at runtime (serve repo via any HTTP server, e.g. npx serve .) -->
+    <json-diagram id="live-component" src="./diagrams/enrichment-components.json"></json-diagram>
+
+    <!-- Inline JSON works even without a fetch -->
+    <json-diagram id="live-inline">
+      <script type="application/json">
+        {
+          "type": "state-diagram",
+          "title": "Inline Browser State Machine",
+          "states": [
+            { "id": "idle", "label": "Idle", "kind": "initial", "tone": "cyan" },
+            { "id": "running", "label": "Running", "kind": "normal", "tone": "amber" },
+            { "id": "done", "label": "Done", "kind": "terminal", "tone": "emerald" }
+          ],
+          "transitions": [
+            { "from": "idle", "to": "running", "label": "dispatch", "tone": "cyan" },
+            { "from": "running", "to": "done", "label": "200 ok", "tone": "emerald" }
+          ]
+        }
+      </script>
+    </json-diagram>
+  </div>
+
+  <script type="module" src="../src/browser.mjs"></script>
+</body>
+</html>

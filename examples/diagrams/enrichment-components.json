@@ -1,0 +1,50 @@
+{
+  "type": "component-diagram",
+  "title": "Enrichment Provider Registry & Adapters",
+  "boundary": "«system» warden-backend",
+  "caption": "Click [[enrich_method]] or [[resolved_credential]] to inspect pre-generated flows and class diagrams.",
+  "legend": [
+    { "label": "Orchestrator", "tone": "cyan" },
+    { "label": "Credential & Policy", "tone": "amber" },
+    { "label": "Provider Adapters", "tone": "emerald" }
+  ],
+  "rows": [
+    [
+      {
+        "id": "svc",
+        "stereo": "component",
+        "title": "ObservableEnrichmentService",
+        "tone": "cyan",
+        "lines": ["• Entry: enrich() / enrich_batch()", "• Enforces cache + public egress gate"]
+      },
+      {
+        "id": "cred",
+        "stereo": "object",
+        "title": "ResolvedProviderCredential",
+        "tone": "amber",
+        "lines": ["• Per-company SecretStr key", "• Per-(provider, company) limiter"]
+      }
+    ],
+    [
+      {
+        "id": "vt",
+        "stereo": "adapter",
+        "title": "VirusTotal v3",
+        "tone": "emerald",
+        "lines": ["• Fixed virustotal.com pool", "• supported_type_ids = {1,2,6,8}"]
+      },
+      {
+        "id": "misp",
+        "stereo": "adapter",
+        "title": "MISP (MSSP)",
+        "tone": "cyan",
+        "lines": ["• Per-tenant base_url + custom CA", "• Enforces TLP strictest-wins"]
+      }
+    ]
+  ],
+  "edges": [
+    { "from": "svc", "to": "cred", "label": "binds per call", "tone": "amber" },
+    { "from": "svc", "to": "vt", "interface": "IObservableEnrichmentProvider", "tone": "emerald" },
+    { "from": "svc", "to": "misp", "interface": "ITlpAware", "tone": "cyan", "dashed": true }
+  ]
+}

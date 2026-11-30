@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" data-jds-style="obsidian" data-jds-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>json-diagram-sdk · Injectable Host Page Example</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Injectable SDK CSS Slots (or omit and let bin/inject.mjs auto-inject before </head>) -->
+  <json-diagram-tokens />
+  <json-diagram-styles />
+
+  <style>
+    body {
+      margin: 0;
+      background: var(--jds-bg);
+      color: var(--jds-ink);
+      font-family: var(--jds-font-sans);
+      line-height: 1.75;
+    }
+    .host-wrap {
+      max-width: 68rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2.25rem;
+    }
+    .host-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1rem;
+      border-bottom: 1px solid var(--jds-border);
+      padding-bottom: 1.5rem;
+    }
+    .host-head h1 { margin: 0 0 0.5rem; font-family: var(--jds-font-display); font-size: 2rem; }
+    .host-head p { margin: 0; color: var(--jds-ink-2); max-width: 58ch; }
+    .host-controls { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main class="host-wrap">
+    <header class="host-head">
+      <div>
+        <h1>JSON Diagram SDK · Injectable Custom Tags</h1>
+        <p>Every diagram below started as a <code>&lt;json-diagram&gt;</code> tag inside plain HTML and was replaced in place by <code>bin/inject.mjs</code>. Switch presets live using the buttons on the right.</p>
+      </div>
+      <div class="host-controls">
+        <button class="jds-btn primary" type="button" onclick="document.documentElement.setAttribute('data-jds-style','obsidian');document.documentElement.setAttribute('data-jds-theme','dark')">Obsidian Dark</button>
+        <button class="jds-btn" type="button" onclick="document.documentElement.setAttribute('data-jds-style','obsidian');document.documentElement.setAttribute('data-jds-theme','light')">Daylight Light</button>
+        <button class="jds-btn" type="button" onclick="document.documentElement.setAttribute('data-jds-style','clear-plan');document.documentElement.setAttribute('data-jds-theme','light')">Clear Plan Light</button>
+        <button class="jds-btn" type="button" onclick="document.documentElement.setAttribute('data-jds-style','clear-plan');document.documentElement.setAttribute('data-jds-theme','dark')">Clear Plan Dark</button>
+      </div>
+    </header>
+
+    <!-- 1. Injected from external JSON file via src="..." -->
+    <json-diagram id="enrichment-components" src="./diagrams/enrichment-components.json" />
+
+    <!-- 2. Injected by name from --data bundle.json -->
+    <json-diagram name="request_sequence" />
+    <json-diagram name="cache_state" />
+    <json-diagram name="mssp_walkthrough" />
+    <json-diagram name="analyst_ui" />
+
+    <!-- 3. Injected from inline JSON inside the custom tag -->
+    <json-diagram id="inline-lanes">
+      <script type="application/json">
+        {
+          "type": "flow-lanes",
+          "title": "Inline JSON Tag · Egress Gate Branches",
+          "lanes": [
+            {
+              "nodes": [
+                { "title": "Public Observable", "detail": "185.220.101.4", "tone": "cyan", "edge": "allow" },
+                { "title": "Cloud & MISP Pool", "detail": "VirusTotal + MISP", "tone": "emerald" }
+              ]
+            },
+            {
+              "nodes": [
+                { "title": "Private RFC1918 IP", "detail": "10.12.4.8", "tone": "amber", "edge": "refuse", "dashed": true },
+                { "title": "422 Not Enrichable", "detail": "Zero outbound packets", "tone": "rose" }
+              ]
+            }
+          ]
+        }
+      </script>
+    </json-diagram>
+  </main>
+
+  <!-- Injectable Runtime + Tooltips + Pre-Exported Markdown Slot -->
+  <json-diagram-runtime />
+</body>
+</html>

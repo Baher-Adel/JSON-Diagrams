@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/local/json-diagram-sdk/schemas/diagram.schema.json",
+  "title": "JSON Diagram SDK Specification",
+  "description": "Schema for a single diagram spec or multi-diagram bundle rendered by json-diagram-sdk.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "component-diagram",
+        "class-diagram",
+        "sequence-diagram",
+        "state-diagram",
+        "flow-lanes",
+        "interactive-flow",
+        "ui-mockup",
+        "svg"
+      ],
+      "default": "component-diagram"
+    },
+    "title": { "type": "string" },
+    "boundary": { "type": "string", "description": "Optional outer dashed system boundary label (component-diagram)." },
+    "caption": { "type": "string", "description": "Optional footer note; supports inline [[tooltip_key|label]] markers." },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "integer", "minimum": 520, "maximum": 1600, "default": 940 },
+        "colGap": { "type": "integer", "minimum": 16, "maximum": 260 },
+        "rowGap": { "type": "integer", "minimum": 24, "maximum": 140 },
+        "columns": { "type": "integer", "minimum": 2, "maximum": 4 }
+      }
+    },
+    "legend": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label"],
+        "properties": {
+          "label": { "type": "string" },
+          "tone": { "$ref": "#/$defs/tone" }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "description": "Grid rows of component nodes (component-diagram) or class boxes (class-diagram).",
+      "items": {
+        "type": "array",
+        "items": { "type": "object" }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "Directed edges between node IDs (component-diagram).",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "label": { "type": "string" },
+          "interface": { "type": "string", "description": "Renders a UML lollipop port circle + label on the edge." },
+          "dashed": { "type": "boolean" },
+          "tone": { "$ref": "#/$defs/tone" }
+        }
+      }
+    },
+    "relations": {
+      "type": "array",
+      "description": "Typed UML relationships between class IDs (class-diagram).",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "kind": { "type": "string", "enum": ["implements", "extends", "composes", "uses"] },
+          "label": { "type": "string" },
+          "dashed": { "type": "boolean" },
+          "tone": { "$ref": "#/$defs/tone" }
+        }
+      }
+    },
+    "actors": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string" },
+      "description": "Ordered lifeline participants (sequence-diagram)."
+    },
+    "items": {
+      "type": "array",
+      "description": "Sequence hops or grouped scope bands (sequence-diagram)."
+    },
+    "states": {
+      "type": "array",
+      "description": "State machine nodes (state-diagram).",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "kind": { "type": "string", "enum": ["initial", "normal", "terminal", "error"] },
+          "detail": { "type": "string" },
+          "tone": { "$ref": "#/$defs/tone" }
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "label": { "type": "string" },
+          "dashed": { "type": "boolean" },
+          "tone": { "$ref": "#/$defs/tone" }
+        }
+      }
+    },
+    "lanes": { "type": "array", "description": "Horizontal branch lanes (flow-lanes)." },
+    "steps": {
+      "type": "array",
+      "description": "Interactive walkthrough steps (interactive-flow).",
+      "items": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "label": { "type": "string" },
+          "title": { "type": "string" },
+          "badge": { "type": "string" },
+          "tone": { "$ref": "#/$defs/tone" },
+          "description": { "type": "string" },
+          "bullets": { "type": "array", "items": { "type": "string" } },
+          "stateTitle": { "type": "string" },
+          "state": { "type": "string" }
+        }
+      }
+    },
+    "url": { "type": "string", "description": "Browser chrome URL bar (ui-mockup)." },
+    "panels": { "type": "array", "description": "UI mockup panels (ui-mockup)." },
+    "svg": { "type": "string", "description": "Raw inline <svg> markup (type: svg)." },
+    "tooltips": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/tooltip" }
+    },
+    "diagrams": {
+      "type": "object",
+      "description": "Named map of diagrams when using a multi-diagram bundle with --data.",
+      "additionalProperties": { "$ref": "#" }
+    }
+  },
+  "$defs": {
+    "tone": {
+      "type": "string",
+      "enum": ["cyan", "emerald", "violet", "amber", "rose"]
+    },
+    "tooltip": {
+      "type": "object",
+      "required": ["hover"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["method", "object", "member", "property", "priority", "enum", "term"] },
+        "label": { "type": "string" },
+        "source": { "type": "string" },
+        "tone": { "$ref": "#/$defs/tone" },
+        "hover": { "type": "string" },
+        "detail": {
+          "type": "object",
+          "properties": {
+            "signature": { "type": "string" },
+            "summary": { "type": "string" },
+            "bullets": { "type": "array", "items": { "type": "string" } },
+            "diagram": { "$ref": "#" }
+          }
+        }
+      }
+    }
+  }
+}
