@@ -85,3 +85,32 @@ test("injectIntoHtml replaces all custom tags cleanly and embeds tooltips + Mark
   assert.ok(outcome.markdown.includes("stateDiagram-v2"), "Markdown must include stateDiagram-v2");
   assert.ok(outcome.tooltipCount >= 2);
 });
+
+test("renderer prevents edge port collisions and state label overlaps", () => {
+  const bundle = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "examples/diagrams/bundle.json"), "utf8")
+  );
+  const componentSpec = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "examples/diagrams/enrichment-components.json"), "utf8")
+  );
+
+  const componentHtml = renderDiagramHtml(componentSpec, { seq: 10, tooltips: bundle.tooltips });
+  const interfacePathMatches = [...componentHtml.matchAll(/<path d="M (\d+(?:\.\d+)?) /g)].map((m) => Number(m[1]));
+  const straightLineMatches = [...componentHtml.matchAll(/<line x1="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+  assert.ok(interfacePathMatches.length >= 1, "Expected angled path for cross-column component edge");
+  assert.ok(straightLineMatches.length >= 1, "Expected straight edge for same-row/vertical component edge");
+
+  const stateHtml = renderDiagramHtml(bundle.diagrams.cache_state, { seq: 11, tooltips: bundle.tooltips });
+  const viewBoxMatch = stateHtml.match(/viewBox="0 0 (\d+) (\d+)"/);
+  assert.ok(viewBoxMatch, "State SVG must include a viewBox");
+  const stateSvgWidth = Number(viewBoxMatch[1]);
+  assert.ok(stateSvgWidth > 940, `State SVG width (${stateSvgWidth}) should expand to fit adjacent labels cleanly`);
+
+  const bidirectionalLines = [...stateHtml.matchAll(/<path d="M \d+ (\d+) L \d+ \1"/g)].map((m) => Number(m[1]));
+  const distinctHorizontalYs = new Set(bidirectionalLines);
+  assert.ok(distinctHorizontalYs.size >= 2, "Bidirectional adjacent state transitions must use distinct Y lanes");
+
+  const flowHtml = renderDiagramHtml(bundle.diagrams.mssp_walkthrough, { seq: 12, tooltips: bundle.tooltips });
+  assert.ok(flowHtml.includes('role="tab"'), "Interactive flow pills should expose role=tab");
+  assert.ok(flowHtml.includes('aria-selected="true"'), "Active interactive flow pill should expose aria-selected=true");
+});

@@ -172,6 +172,12 @@ function wrapCanvasCard(spec, innerHtml, tooltipsMap, exportBtnHtml = "") {
   </div>`;
 }
 
+function computePortX(boxPos, slotIndex, slotCount) {
+  if (slotCount <= 1) return boxPos.cx;
+  const spreadRatio = 0.28 + (0.44 * slotIndex) / (slotCount - 1);
+  return Math.round(boxPos.x + boxPos.w * spreadRatio);
+}
+
 function renderComponentSvg(spec, diagramSeq) {
   const rows = Array.isArray(spec.rows) ? spec.rows : [];
   const edges = Array.isArray(spec.edges) ? spec.edges : [];
@@ -179,23 +185,26 @@ function renderComponentSvg(spec, diagramSeq) {
   const svgWidth = Number(layout.width) || 940;
   const outerPadX = 32;
   const longestEdgeLabel = edges.reduce((maxLen, edge) => Math.max(maxLen, String(edge.label || "").length), 0);
-  const colGap = Number(layout.colGap) || (longestEdgeLabel > 0 ? Math.max(56, Math.min(180, Math.round(longestEdgeLabel * 6.8 + 20))) : 28);
-  const rowGap = Number(layout.rowGap) || 62;
+  const hasInterfaceEdge = edges.some((edge) => Boolean(edge.interface));
+  const computedColGap = longestEdgeLabel > 0 ? Math.max(64, Math.min(180, Math.round(longestEdgeLabel * 6.8 + 24))) : 32;
+  const colGap = Number(layout.colGap) || computedColGap;
+  const defaultRowGap = hasInterfaceEdge ? 90 : 66;
+  const rowGap = Number(layout.rowGap) || defaultRowGap;
   const innerWidth = svgWidth - outerPadX * 2;
   const markerPrefix = `jds-cmp-${diagramSeq}`;
 
   const nodePositions = new Map();
   const nodeMarkupList = [];
-  let cursorY = spec.boundary ? 54 : 26;
+  let cursorY = spec.boundary ? 56 : 28;
 
   rows.forEach((rowNodes) => {
     const colCount = Math.max(1, rowNodes.length);
     const boxWidth = Math.floor((innerWidth - colGap * (colCount - 1)) / colCount);
-    let maxRowHeight = 88;
+    let maxRowHeight = 90;
 
     rowNodes.forEach((node) => {
       const lineCount = Array.isArray(node.lines) ? node.lines.length : 0;
-      const computedHeight = 56 + lineCount * 18 + 14;
+      const computedHeight = 56 + lineCount * 18 + 16;
       if (computedHeight > maxRowHeight) maxRowHeight = computedHeight;
     });
 
@@ -239,10 +248,28 @@ function renderComponentSvg(spec, diagramSeq) {
     cursorY += maxRowHeight + rowGap;
   });
 
-  const svgHeight = Math.max(170, cursorY - rowGap + 28);
+  const svgHeight = Math.max(180, cursorY - rowGap + 30);
+  const outgoingVertLists = new Map();
+  const incomingVertLists = new Map();
+
+  edges.forEach((edge, edgeIdx) => {
+    const srcPos = nodePositions.get(edge.from);
+    const dstPos = nodePositions.get(edge.to);
+    if (!srcPos || !dstPos) return;
+    const isSameRow = Math.abs(srcPos.cy - dstPos.cy) < 12;
+    if (isSameRow) return;
+    if (!outgoingVertLists.has(edge.from)) outgoingVertLists.set(edge.from, []);
+    if (!incomingVertLists.has(edge.to)) incomingVertLists.set(edge.to, []);
+    outgoingVertLists.get(edge.from).push({ edgeIdx, peerX: dstPos.cx });
+    incomingVertLists.get(edge.to).push({ edgeIdx, peerX: srcPos.cx });
+  });
+
+  outgoingVertLists.forEach((list) => list.sort((a, b) => a.peerX - b.peerX));
+  incomingVertLists.forEach((list) => list.sort((a, b) => a.peerX - b.peerX));
+
   const edgeMarkupList = [];
 
-  edges.forEach((edge) => {
+  edges.forEach((edge, edgeIdx) => {
     const srcPos = nodePositions.get(edge.from);
     const dstPos = nodePositions.get(edge.to);
     if (!srcPos || !dstPos) return;
@@ -265,9 +292,13 @@ function renderComponentSvg(spec, diagramSeq) {
       y2 = dstPos.cy;
     } else {
       const goesDown = dstPos.cy >= srcPos.cy;
-      x1 = srcPos.cx;
+      const outGroup = outgoingVertLists.get(edge.from) || [];
+      const inGroup = incomingVertLists.get(edge.to) || [];
+      const outSlot = outGroup.findIndex((entry) => entry.edgeIdx === edgeIdx);
+      const inSlot = inGroup.findIndex((entry) => entry.edgeIdx === edgeIdx);
+      x1 = computePortX(srcPos, Math.max(0, outSlot), outGroup.length);
+      x2 = computePortX(dstPos, Math.max(0, inSlot), inGroup.length);
       y1 = goesDown ? srcPos.y + srcPos.h : srcPos.y;
-      x2 = dstPos.cx;
       y2 = goesDown ? dstPos.y - 4 : dstPos.y + dstPos.h + 4;
     }
 
@@ -281,14 +312,17 @@ function renderComponentSvg(spec, diagramSeq) {
     }
 
     if (edge.interface) {
-      const pillW = Math.max(80, String(edge.interface).length * 6.8 + 16);
-      edgeMarkupList.push(`<circle cx="${midX}" cy="${midY}" r="6.5" fill="var(--jds-surface)" stroke="${colorVar}" stroke-width="1.8" />`);
-      edgeMarkupList.push(`<rect x="${midX - pillW / 2}" y="${midY - 26}" width="${pillW}" height="17" rx="5" fill="var(--jds-surface)" stroke="${colorVar}" stroke-opacity="0.35" stroke-width="1" />`);
-      edgeMarkupList.push(`<text x="${midX}" y="${midY - 14}" text-anchor="middle" fill="${colorVar}" font-family="var(--jds-font-mono)" font-size="10" font-weight="600">${escapeHtml(edge.interface)}</text>`);
+      const pillW = Math.max(80, String(edge.interface).length * 6.8 + 18);
+      const pillCenterX = isStraightSegment ? x1 : midX;
+      const lollipopY = midY;
+      const pillTopY = lollipopY - 27;
+      edgeMarkupList.push(`<circle cx="${pillCenterX}" cy="${lollipopY}" r="6" fill="var(--jds-surface)" stroke="${colorVar}" stroke-width="1.8" />`);
+      edgeMarkupList.push(`<rect x="${pillCenterX - pillW / 2}" y="${pillTopY}" width="${pillW}" height="18" rx="5" fill="var(--jds-surface)" stroke="${colorVar}" stroke-opacity="0.45" stroke-width="1" />`);
+      edgeMarkupList.push(`<text x="${pillCenterX}" y="${pillTopY + 12.5}" text-anchor="middle" fill="${colorVar}" font-family="var(--jds-font-mono)" font-size="10" font-weight="600">${escapeHtml(edge.interface)}</text>`);
     } else if (edge.label) {
-      const pillW = Math.max(44, String(edge.label).length * 6.4 + 12);
-      edgeMarkupList.push(`<rect x="${midX - pillW / 2}" y="${midY - 22}" width="${pillW}" height="16" rx="4" fill="var(--jds-surface)" />`);
-      edgeMarkupList.push(`<text x="${midX}" y="${midY - 11}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${escapeHtml(edge.label)}</text>`);
+      const pillW = Math.max(46, String(edge.label).length * 6.4 + 14);
+      edgeMarkupList.push(`<rect x="${midX - pillW / 2}" y="${midY - 23}" width="${pillW}" height="17" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
+      edgeMarkupList.push(`<text x="${midX}" y="${midY - 11.5}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${escapeHtml(edge.label)}</text>`);
     }
   });
 
@@ -312,8 +346,9 @@ function renderClassSvg(spec, diagramSeq) {
   const svgWidth = Number(layout.width) || 940;
   const padX = 32;
   const longestRel = relations.reduce((maxLen, rel) => Math.max(maxLen, String(rel.label || rel.kind || "").length), 0);
-  const colGap = Number(layout.colGap) || (longestRel > 0 ? Math.max(56, Math.min(220, Math.round(longestRel * 6.8 + 22))) : 42);
-  const rowGap = Number(layout.rowGap) || 60;
+  const computedColGap = longestRel > 0 ? Math.max(64, Math.min(220, Math.round(longestRel * 6.8 + 26))) : 44;
+  const colGap = Number(layout.colGap) || computedColGap;
+  const rowGap = Number(layout.rowGap) || 68;
   const markerPrefix = `jds-cls-${diagramSeq}`;
 
   const posMap = new Map();
@@ -323,13 +358,13 @@ function renderClassSvg(spec, diagramSeq) {
   rows.forEach((rowClasses) => {
     const colCount = Math.max(1, rowClasses.length);
     const boxW = Math.floor((svgWidth - padX * 2 - colGap * (colCount - 1)) / colCount);
-    let maxRowH = 90;
+    let maxRowH = 92;
 
     rowClasses.forEach((cls) => {
       const fieldCount = Array.isArray(cls.fields) ? cls.fields.length : 0;
       const methodCount = Array.isArray(cls.methods) ? cls.methods.length : 0;
-      const h = 48 + (fieldCount ? fieldCount * 17 + 14 : 0) + (methodCount ? methodCount * 17 + 14 : 0) + 10;
-      if (h > maxRowH) maxRowH = h;
+      const computedHeight = 48 + (fieldCount ? fieldCount * 17 + 14 : 0) + (methodCount ? methodCount * 17 + 14 : 0) + 12;
+      if (computedHeight > maxRowH) maxRowH = computedHeight;
     });
 
     rowClasses.forEach((cls, colIdx) => {
@@ -372,9 +407,27 @@ function renderClassSvg(spec, diagramSeq) {
     cursorY += maxRowH + rowGap;
   });
 
-  const svgHeight = Math.max(170, cursorY - rowGap + 28);
+  const svgHeight = Math.max(175, cursorY - rowGap + 28);
+  const outgoingVertLists = new Map();
+  const incomingVertLists = new Map();
+
+  relations.forEach((rel, relIdx) => {
+    const srcPos = posMap.get(rel.from);
+    const dstPos = posMap.get(rel.to);
+    if (!srcPos || !dstPos) return;
+    const isSameRow = Math.abs(srcPos.cy - dstPos.cy) < 12;
+    if (isSameRow) return;
+    if (!outgoingVertLists.has(rel.from)) outgoingVertLists.set(rel.from, []);
+    if (!incomingVertLists.has(rel.to)) incomingVertLists.set(rel.to, []);
+    outgoingVertLists.get(rel.from).push({ relIdx, peerX: dstPos.cx });
+    incomingVertLists.get(rel.to).push({ relIdx, peerX: srcPos.cx });
+  });
+
+  outgoingVertLists.forEach((list) => list.sort((a, b) => a.peerX - b.peerX));
+  incomingVertLists.forEach((list) => list.sort((a, b) => a.peerX - b.peerX));
+
   const edgeMarkupList = [];
-  relations.forEach((rel) => {
+  relations.forEach((rel, relIdx) => {
     const srcPos = posMap.get(rel.from);
     const dstPos = posMap.get(rel.to);
     if (!srcPos || !dstPos) return;
@@ -392,22 +445,28 @@ function renderClassSvg(spec, diagramSeq) {
       const x2 = goesRight ? dstPos.x - 4 : dstPos.x + dstPos.w + 4;
       pathD = `M ${x1} ${srcPos.cy} L ${x2} ${dstPos.cy}`;
       lx = (x1 + x2) / 2;
-      ly = srcPos.cy - 9;
+      ly = srcPos.cy - 10;
     } else {
       const goesDown = dstPos.cy >= srcPos.cy;
+      const outGroup = outgoingVertLists.get(rel.from) || [];
+      const inGroup = incomingVertLists.get(rel.to) || [];
+      const outSlot = outGroup.findIndex((entry) => entry.relIdx === relIdx);
+      const inSlot = inGroup.findIndex((entry) => entry.relIdx === relIdx);
+      const x1 = computePortX(srcPos, Math.max(0, outSlot), outGroup.length);
+      const x2 = computePortX(dstPos, Math.max(0, inSlot), inGroup.length);
       const y1 = goesDown ? srcPos.y + srcPos.h : srcPos.y;
       const y2 = goesDown ? dstPos.y - 4 : dstPos.y + dstPos.h + 4;
       const midY = (y1 + y2) / 2;
-      pathD = `M ${srcPos.cx} ${y1} L ${srcPos.cx} ${midY} L ${dstPos.cx} ${midY} L ${dstPos.cx} ${y2}`;
-      lx = (srcPos.cx + dstPos.cx) / 2;
-      ly = midY - 7;
+      pathD = `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+      lx = (x1 + x2) / 2;
+      ly = midY - 8;
     }
     edgeMarkupList.push(`<path d="${pathD}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
     const relLabel = rel.label || rel.kind || "";
     if (relLabel) {
-      const pillW = Math.max(44, relLabel.length * 6.3 + 12);
-      edgeMarkupList.push(`<rect x="${lx - pillW / 2}" y="${ly - 12}" width="${pillW}" height="15" rx="4" fill="var(--jds-surface)" />`);
-      edgeMarkupList.push(`<text x="${lx}" y="${ly - 1}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${escapeHtml(relLabel)}</text>`);
+      const pillW = Math.max(46, relLabel.length * 6.4 + 14);
+      edgeMarkupList.push(`<rect x="${lx - pillW / 2}" y="${ly - 13}" width="${pillW}" height="17" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
+      edgeMarkupList.push(`<text x="${lx}" y="${ly - 1.5}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${escapeHtml(relLabel)}</text>`);
     }
   });
 
@@ -423,17 +482,36 @@ function renderSequenceSvg(spec, diagramSeq) {
   const items = Array.isArray(spec.items) ? spec.items : Array.isArray(spec.hops) ? spec.hops : [];
   if (actors.length < 2) return "";
 
-  const colW = 196;
-  const padX = 28;
-  const width = Math.max(700, actors.length * colW + padX * 2);
-  const markerPrefix = `jds-seq-${diagramSeq}`;
-  const actorX = (name) => {
+  const actorIndexByName = (name) => {
     const idx = actors.findIndex((a) => String(a).toLowerCase() === String(name).toLowerCase());
-    return padX + (idx === -1 ? 0 : idx) * colW + colW / 2;
+    return idx === -1 ? 0 : idx;
   };
 
-  const parts = [];
-  let cursorY = 74;
+  let maxAdjacentLabelLen = 0;
+  const flatHops = [];
+  items.forEach((item) => {
+    if (item.band || Array.isArray(item.hops)) {
+      (item.hops || []).forEach((h) => flatHops.push(h));
+    } else {
+      flatHops.push(item);
+    }
+  });
+  flatHops.forEach((hop) => {
+    const actorSpan = Math.abs(actorIndexByName(hop.from) - actorIndexByName(hop.to));
+    if (actorSpan === 1) {
+      maxAdjacentLabelLen = Math.max(maxAdjacentLabelLen, String(hop.label || "").length);
+    }
+  });
+
+  const colW = Math.max(216, Math.min(300, Math.round(maxAdjacentLabelLen * 6.7 + 44)));
+  const padX = 28;
+  const width = Math.max(760, actors.length * colW + padX * 2);
+  const markerPrefix = `jds-seq-${diagramSeq}`;
+  const actorX = (name) => padX + actorIndexByName(name) * colW + colW / 2;
+
+  const bandMarkupList = [];
+  const hopMarkupList = [];
+  let cursorY = 82;
 
   function emitHop(hop) {
     const fromX = actorX(hop.from);
@@ -446,46 +524,47 @@ function renderSequenceSvg(spec, diagramSeq) {
     if (Math.abs(fromX - toX) < 2) {
       const loopW = 54;
       const loopH = 26;
-      parts.push(`<path d="M ${fromX} ${cursorY} L ${fromX + loopW} ${cursorY} L ${fromX + loopW} ${cursorY + loopH} L ${fromX + 4} ${cursorY + loopH}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
-      parts.push(`<text x="${fromX + loopW + 8}" y="${cursorY + 16}" fill="var(--jds-ink)" font-family="var(--jds-font-mono)" font-size="10.5">${labelText}</text>`);
-      cursorY += 46;
+      hopMarkupList.push(`<path d="M ${fromX} ${cursorY} L ${fromX + loopW} ${cursorY} L ${fromX + loopW} ${cursorY + loopH} L ${fromX + 4} ${cursorY + loopH}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
+      hopMarkupList.push(`<text x="${fromX + loopW + 10}" y="${cursorY + 16}" fill="var(--jds-ink)" font-family="var(--jds-font-mono)" font-size="10.5">${labelText}</text>`);
+      cursorY += 48;
       return;
     }
 
     const goesRight = toX > fromX;
     const endX = goesRight ? toX - 5 : toX + 5;
     const midX = (fromX + toX) / 2;
-    const pillW = Math.max(54, String(hop.label || "").length * 6.5 + 14);
-    parts.push(`<line x1="${fromX}" y1="${cursorY}" x2="${endX}" y2="${cursorY}" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
+    const pillW = Math.max(58, String(hop.label || "").length * 6.5 + 18);
+    hopMarkupList.push(`<line x1="${fromX}" y1="${cursorY}" x2="${endX}" y2="${cursorY}" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
     if (labelText) {
-      parts.push(`<rect x="${midX - pillW / 2}" y="${cursorY - 21}" width="${pillW}" height="16" rx="4" fill="var(--jds-surface)" />`);
-      parts.push(`<text x="${midX}" y="${cursorY - 10}" text-anchor="middle" fill="var(--jds-ink)" font-family="var(--jds-font-mono)" font-size="10.2">${labelText}</text>`);
+      hopMarkupList.push(`<rect x="${midX - pillW / 2}" y="${cursorY - 23}" width="${pillW}" height="18" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
+      hopMarkupList.push(`<text x="${midX}" y="${cursorY - 11}" text-anchor="middle" fill="var(--jds-ink)" font-family="var(--jds-font-mono)" font-size="10.2">${labelText}</text>`);
     }
-    cursorY += 40;
+    cursorY += 44;
   }
 
   items.forEach((item) => {
     if (item.band || Array.isArray(item.hops)) {
       const bandTone = sanitizeTone(item.tone, "amber");
-      const bandTop = cursorY - 16;
-      cursorY += 14;
+      const bandTop = cursorY - 22;
+      cursorY += 20;
       (item.hops || []).forEach(emitHop);
-      const bandH = cursorY - bandTop + 4;
-      parts.unshift(
-        `<rect x="14" y="${bandTop}" width="${width - 28}" height="${bandH}" rx="8" fill="var(--jds-${bandTone}-bg)" stroke="var(--jds-${bandTone}-bd)" stroke-dasharray="5 3" stroke-width="1.2" />`,
-        `<text x="24" y="${bandTop + 14}" fill="var(--jds-${bandTone})" font-family="var(--jds-font-mono)" font-size="10" font-weight="600">${escapeHtml(item.label || item.band || "Scope")}</text>`
+      const bandBottom = cursorY - 24;
+      const bandH = Math.max(58, bandBottom - bandTop);
+      bandMarkupList.push(
+        `<rect x="14" y="${bandTop}" width="${width - 28}" height="${bandH}" rx="10" fill="var(--jds-${bandTone}-bg)" stroke="var(--jds-${bandTone}-bd)" stroke-dasharray="5 3" stroke-width="1.2" />`,
+        `<text x="26" y="${bandTop + 16}" fill="var(--jds-${bandTone})" font-family="var(--jds-font-mono)" font-size="10" font-weight="600">${escapeHtml(item.label || item.band || "Scope")}</text>`
       );
-      cursorY += 16;
+      cursorY += 18;
     } else {
       emitHop(item);
     }
   });
 
-  const height = cursorY + 26;
+  const height = cursorY + 18;
   const lifelines = actors
     .map((actorName, idx) => {
       const cx = padX + idx * colW + colW / 2;
-      const boxW = Math.min(colW - 18, 168);
+      const boxW = Math.min(colW - 22, 184);
       return `
         <line x1="${cx}" y1="48" x2="${cx}" y2="${height - 14}" stroke="var(--jds-svg-stroke)" stroke-dasharray="4 4" stroke-width="1.2" />
         <rect x="${cx - boxW / 2}" y="12" width="${boxW}" height="34" rx="8" fill="var(--jds-svg-box)" stroke="var(--jds-cyan-bd)" stroke-width="1.4" />
@@ -495,8 +574,9 @@ function renderSequenceSvg(spec, diagramSeq) {
 
   return `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(spec.title || "Sequence diagram")}">
     <defs>${buildMarkerDefs(markerPrefix)}</defs>
+    ${bandMarkupList.join("\n")}
     ${lifelines}
-    ${parts.join("\n")}
+    ${hopMarkupList.join("\n")}
   </svg>`;
 }
 
@@ -506,12 +586,43 @@ function renderStateSvg(spec, diagramSeq) {
   if (!states.length) return "";
 
   const cols = Math.min(4, Math.max(2, Number(spec.columns || (spec.layout && spec.layout.columns) || states.length)));
-  const svgWidth = 940;
-  const padX = 36;
-  const colGap = 54;
-  const rowGap = 72;
+  const indexByStateId = new Map(states.map((st, idx) => [st.id, idx]));
+
+  let longestAdjacentLabelLen = 0;
+  let hasSelfLoop = false;
+  let hasBottomArc = false;
+  const directedPairSet = new Set();
+
+  transitions.forEach((tr) => {
+    directedPairSet.add(`${tr.from}->${tr.to}`);
+    if (tr.from === tr.to) {
+      hasSelfLoop = true;
+      return;
+    }
+    const srcIdx = indexByStateId.get(tr.from);
+    const dstIdx = indexByStateId.get(tr.to);
+    if (srcIdx === undefined || dstIdx === undefined) return;
+    const srcRow = Math.floor(srcIdx / cols);
+    const dstRow = Math.floor(dstIdx / cols);
+    const colDelta = Math.abs((srcIdx % cols) - (dstIdx % cols));
+    if (srcRow === dstRow && colDelta === 1) {
+      longestAdjacentLabelLen = Math.max(longestAdjacentLabelLen, String(tr.label || "").length);
+    } else if (srcRow === dstRow && colDelta > 1 && dstIdx < srcIdx) {
+      hasBottomArc = true;
+    }
+  });
+
+  const padX = 34;
+  const computedColGap = longestAdjacentLabelLen > 0 ? Math.max(114, Math.min(200, Math.round(longestAdjacentLabelLen * 6.6 + 34))) : 68;
+  const colGap = Number((spec.layout && spec.layout.colGap) || computedColGap);
+  const rowGap = Number((spec.layout && spec.layout.rowGap) || 88);
+  const minBoxW = 196;
+  const minTotalWidth = padX * 2 + cols * minBoxW + (cols - 1) * colGap;
+  const svgWidth = Math.max(940, minTotalWidth);
   const boxW = Math.floor((svgWidth - padX * 2 - colGap * (cols - 1)) / cols);
-  const boxH = 74;
+  const boxH = 82;
+  const topPad = hasSelfLoop ? 68 : 38;
+  const bottomPad = hasBottomArc ? 74 : 42;
   const markerPrefix = `jds-st-${diagramSeq}`;
 
   const posMap = new Map();
@@ -521,23 +632,23 @@ function renderStateSvg(spec, diagramSeq) {
     const row = Math.floor(idx / cols);
     const col = idx % cols;
     const x = padX + col * (boxW + colGap);
-    const y = 34 + row * (boxH + rowGap);
+    const y = topPad + row * (boxH + rowGap);
     const fallbackTone = st.kind === "error" ? "rose" : st.kind === "terminal" ? "emerald" : st.kind === "initial" ? "cyan" : "violet";
     const tone = sanitizeTone(st.tone, fallbackTone);
     posMap.set(st.id, { x, y, w: boxW, h: boxH, cx: x + boxW / 2, cy: y + boxH / 2 });
 
-    const borderWidth = st.kind === "terminal" ? "2.4" : "1.5";
+    const borderWidth = st.kind === "terminal" ? "2.2" : "1.5";
     nodeMarkupList.push(`
       <g transform="translate(${x}, ${y})">
         <rect width="${boxW}" height="${boxH}" rx="14" fill="var(--jds-svg-box)" stroke="var(--jds-${tone}-bd)" stroke-width="${borderWidth}" />
-        <text x="14" y="21" fill="var(--jds-${tone})" font-family="var(--jds-font-mono)" font-size="9.5" font-weight="600">${escapeHtml((st.kind || "state").toUpperCase())}</text>
-        <text x="14" y="40" fill="var(--jds-ink)" font-family="var(--jds-font-display)" font-size="13" font-weight="700">${escapeHtml(st.label || st.id)}</text>
-        ${st.detail ? `<text x="14" y="58" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="10">${escapeHtml(st.detail)}</text>` : ""}
+        <text x="15" y="23" fill="var(--jds-${tone})" font-family="var(--jds-font-mono)" font-size="9.5" font-weight="600">${escapeHtml((st.kind || "state").toUpperCase())}</text>
+        <text x="15" y="44" fill="var(--jds-ink)" font-family="var(--jds-font-display)" font-size="13.5" font-weight="700">${escapeHtml(st.label || st.id)}</text>
+        ${st.detail ? `<text x="15" y="64" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="10.2">${escapeHtml(st.detail)}</text>` : ""}
       </g>`);
   });
 
   const rowCount = Math.ceil(states.length / cols);
-  const svgHeight = 34 + rowCount * boxH + Math.max(0, rowCount - 1) * rowGap + 56;
+  const svgHeight = topPad + rowCount * boxH + Math.max(0, rowCount - 1) * rowGap + bottomPad;
   const edgeMarkupList = [];
 
   transitions.forEach((tr) => {
@@ -547,12 +658,17 @@ function renderStateSvg(spec, diagramSeq) {
     const tone = sanitizeTone(tr.tone, "cyan");
     const colorVar = `var(--jds-${tone})`;
     const dashAttr = tr.dashed ? ' stroke-dasharray="5 4"' : "";
-    const labelText = escapeHtml(tr.label || "");
+    const rawLabel = String(tr.label || "");
+    const labelText = escapeHtml(rawLabel);
 
     if (tr.from === tr.to) {
-      edgeMarkupList.push(`<path d="M ${srcPos.cx - 18} ${srcPos.y} C ${srcPos.cx - 18} ${srcPos.y - 32}, ${srcPos.cx + 18} ${srcPos.y - 32}, ${srcPos.cx + 18} ${srcPos.y - 3}" fill="none" stroke="${colorVar}" stroke-width="1.5"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
+      const loopTopY = srcPos.y - 34;
+      edgeMarkupList.push(`<path d="M ${srcPos.cx - 20} ${srcPos.y} C ${srcPos.cx - 22} ${loopTopY}, ${srcPos.cx + 22} ${loopTopY}, ${srcPos.cx + 20} ${srcPos.y - 4}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
       if (labelText) {
-        edgeMarkupList.push(`<text x="${srcPos.cx}" y="${srcPos.y - 26}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${labelText}</text>`);
+        const pillW = Math.max(54, rawLabel.length * 6.4 + 16);
+        const pillY = loopTopY - 22;
+        edgeMarkupList.push(`<rect x="${srcPos.cx - pillW / 2}" y="${pillY}" width="${pillW}" height="18" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
+        edgeMarkupList.push(`<text x="${srcPos.cx}" y="${pillY + 12.5}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${labelText}</text>`);
       }
       return;
     }
@@ -560,39 +676,42 @@ function renderStateSvg(spec, diagramSeq) {
     const isSameRow = Math.abs(srcPos.cy - dstPos.cy) < 12;
     const goesRight = dstPos.cx > srcPos.cx;
     const isAdjacent = Math.abs(dstPos.cx - srcPos.cx) <= boxW + colGap + 10;
+    const isBidirectionalPair = directedPairSet.has(`${tr.to}->${tr.from}`);
     let pathD;
-    let lx;
-    let ly;
+    let labelCenterX;
+    let pillTopY;
 
     if (isSameRow && isAdjacent) {
       const x1 = goesRight ? srcPos.x + srcPos.w : srcPos.x;
       const x2 = goesRight ? dstPos.x - 4 : dstPos.x + dstPos.w + 4;
-      const yOff = goesRight ? -8 : 10;
-      pathD = `M ${x1} ${srcPos.cy + yOff} L ${x2} ${dstPos.cy + yOff}`;
-      lx = (x1 + x2) / 2;
-      ly = srcPos.cy + yOff - 8;
+      const yOffset = isBidirectionalPair ? (goesRight ? -13 : 13) : 0;
+      const lineY = srcPos.cy + yOffset;
+      pathD = `M ${x1} ${lineY} L ${x2} ${lineY}`;
+      labelCenterX = (x1 + x2) / 2;
+      const placeBelowLine = isBidirectionalPair && !goesRight;
+      pillTopY = placeBelowLine ? lineY + 8 : lineY - 25;
     } else if (isSameRow) {
-      const arcY = goesRight ? srcPos.y - 24 : srcPos.y + srcPos.h + 26;
+      const arcY = goesRight ? srcPos.y - 30 : srcPos.y + srcPos.h + 32;
       const yStart = goesRight ? srcPos.y : srcPos.y + srcPos.h;
       const yEnd = goesRight ? dstPos.y - 4 : dstPos.y + dstPos.h + 4;
       pathD = `M ${srcPos.cx} ${yStart} L ${srcPos.cx} ${arcY} L ${dstPos.cx} ${arcY} L ${dstPos.cx} ${yEnd}`;
-      lx = (srcPos.cx + dstPos.cx) / 2;
-      ly = arcY - 6;
+      labelCenterX = (srcPos.cx + dstPos.cx) / 2;
+      pillTopY = goesRight ? arcY - 22 : arcY + 6;
     } else {
       const goesDown = dstPos.cy > srcPos.cy;
       const y1 = goesDown ? srcPos.y + srcPos.h : srcPos.y;
       const y2 = goesDown ? dstPos.y - 4 : dstPos.y + dstPos.h + 4;
       const midY = (y1 + y2) / 2;
       pathD = `M ${srcPos.cx} ${y1} L ${srcPos.cx} ${midY} L ${dstPos.cx} ${midY} L ${dstPos.cx} ${y2}`;
-      lx = (srcPos.cx + dstPos.cx) / 2;
-      ly = midY - 7;
+      labelCenterX = (srcPos.cx + dstPos.cx) / 2;
+      pillTopY = midY - 22;
     }
 
     edgeMarkupList.push(`<path d="${pathD}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="url(#${markerPrefix}-${tone})" />`);
     if (labelText) {
-      const pillW = Math.max(46, String(tr.label || "").length * 6.3 + 12);
-      edgeMarkupList.push(`<rect x="${lx - pillW / 2}" y="${ly - 12}" width="${pillW}" height="15" rx="4" fill="var(--jds-surface)" />`);
-      edgeMarkupList.push(`<text x="${lx}" y="${ly - 1}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${labelText}</text>`);
+      const pillW = Math.max(48, rawLabel.length * 6.4 + 14);
+      edgeMarkupList.push(`<rect x="${labelCenterX - pillW / 2}" y="${pillTopY}" width="${pillW}" height="18" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
+      edgeMarkupList.push(`<text x="${labelCenterX}" y="${pillTopY + 12.5}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${labelText}</text>`);
     }
   });
 
@@ -613,8 +732,9 @@ function renderFlowLanesInner(spec, tooltipsMap) {
           const tone = sanitizeTone(node.tone, "");
           const card = `<div class="jds-flow-node${tone ? " " + tone : ""}"><strong>${renderInlineHtml(node.title || "", tooltipsMap)}</strong>${node.detail ? `<span>${renderInlineHtml(node.detail, tooltipsMap)}</span>` : ""}</div>`;
           if (idx === nodes.length - 1) return card;
-          const edgeLbl = node.edge ? `<span>${escapeHtml(node.edge)}</span>` : "";
-          return `${card}<div class="jds-flow-edge">${edgeLbl}<span aria-hidden="true">${node.dashed ? "⇢" : "→"}</span></div>`;
+          const edgeLbl = node.edge ? `<span class="jds-flow-edge-lbl">${escapeHtml(node.edge)}</span>` : "";
+          const edgeArrow = `<span class="jds-flow-edge-arrow" aria-hidden="true">${node.dashed ? "⇢" : "→"}</span>`;
+          return `${card}<div class="jds-flow-edge${tone ? " " + tone : ""}">${edgeLbl}${edgeArrow}</div>`;
         })
         .join("");
       return `<div class="jds-flow-lane">${rowHtml}</div>`;
@@ -629,7 +749,7 @@ function renderInteractiveFlowMarkup(spec, tooltipsMap, exportBtnHtml = "") {
   const pillsHtml = steps
     .map(
       (step, idx) =>
-        `<button type="button" class="jds-iflow-pill${idx === 0 ? " is-active" : ""}" data-jds-step="${idx}">${idx + 1}. ${escapeHtml(step.label || step.title || `Step ${idx + 1}`)}</button>`
+        `<button type="button" role="tab" aria-selected="${idx === 0 ? "true" : "false"}" class="jds-iflow-pill${idx === 0 ? " is-active" : ""}" data-jds-step="${idx}">${idx + 1}. ${escapeHtml(step.label || step.title || `Step ${idx + 1}`)}</button>`
     )
     .join("");
 
@@ -645,7 +765,7 @@ function renderInteractiveFlowMarkup(spec, tooltipsMap, exportBtnHtml = "") {
       const stateHtml = hasStatePanel
         ? `<div class="jds-iflow-state"><div class="jds-iflow-state-lbl">${escapeHtml(step.stateTitle || "State Snapshot")}</div><pre>${escapeHtml(stateBody)}</pre></div>`
         : "";
-      return `<div class="jds-iflow-pane" data-jds-pane="${idx}"${idx === 0 ? "" : " hidden"}>
+      return `<div class="jds-iflow-pane" role="tabpanel" data-jds-pane="${idx}"${idx === 0 ? "" : " hidden"}>
         <div class="jds-iflow-stage${hasStatePanel ? "" : " is-single"}">
           <div class="jds-iflow-narrative">
             <div class="jds-ui-panel-head"><h4>${escapeHtml(step.title || step.label || `Step ${idx + 1}`)}</h4>${badgeHtml}</div>
@@ -692,7 +812,7 @@ function renderUiMockupMarkup(spec, tooltipsMap, exportBtnHtml = "") {
             })
             .join("")}</div>`
         : "";
-      return `<div class="jds-ui-panel">
+      return `<div class="jds-ui-panel${tone ? " " + tone : ""}">
         <div class="jds-ui-panel-head"><span class="jds-ui-panel-title">${escapeHtml(panel.title || "")}</span>${badgeHtml}</div>
         ${panel.note ? `<p class="jds-ui-note">${renderInlineHtml(panel.note, tooltipsMap)}</p>` : ""}
         ${fieldsHtml}
