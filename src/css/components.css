@@ -1,0 +1,407 @@
+/* ============================================================================
+ * json-diagram-sdk · Component Styles (components.css)
+ *
+ * Scoped under `.jds-*` classes and driven exclusively by `--jds-*` variables
+ * from `tokens.css`. Safe to drop into any existing website or app.
+ * ============================================================================ */
+
+/* Design-system scrollbars on all SDK containers */
+.jds-root,
+.jds-root *,
+.jds-modal,
+.jds-modal * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--jds-scroll-thumb) var(--jds-scroll-track);
+}
+.jds-root *::-webkit-scrollbar,
+.jds-modal::-webkit-scrollbar,
+.jds-modal *::-webkit-scrollbar {
+  width: 0.45rem;
+  height: 0.45rem;
+}
+.jds-root *::-webkit-scrollbar-track,
+.jds-modal::-webkit-scrollbar-track,
+.jds-modal *::-webkit-scrollbar-track {
+  background: var(--jds-scroll-track);
+  border-radius: 999px;
+}
+.jds-root *::-webkit-scrollbar-thumb,
+.jds-modal::-webkit-scrollbar-thumb,
+.jds-modal *::-webkit-scrollbar-thumb {
+  background: var(--jds-scroll-thumb);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.jds-root *::-webkit-scrollbar-thumb:hover,
+.jds-modal::-webkit-scrollbar-thumb:hover,
+.jds-modal *::-webkit-scrollbar-thumb:hover {
+  background: var(--jds-scroll-thumb-hover);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+.jds-root *::-webkit-scrollbar-button,
+.jds-modal::-webkit-scrollbar-button,
+.jds-modal *::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.jds-root {
+  font-family: var(--jds-font-sans);
+  font-size: var(--jds-text-base);
+  line-height: var(--jds-line-height);
+  letter-spacing: var(--jds-letter-spacing);
+  word-spacing: var(--jds-word-spacing);
+  color: var(--jds-ink);
+  display: block;
+}
+.jds-root code {
+  font-family: var(--jds-font-mono);
+  font-size: 0.85em;
+  background: var(--jds-code-inline);
+  padding: 0.14em 0.42em;
+  margin: 0 0.08em;
+  border-radius: 0.36em;
+  color: var(--jds-ink);
+}
+.jds-root a { color: var(--jds-cyan); text-decoration: none; font-weight: 500; }
+.jds-root a:hover { text-decoration: underline; }
+
+/* Chips & buttons */
+.jds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+  padding: 0.2em 0.72em;
+  border-radius: 999px;
+  font-family: var(--jds-font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  background: var(--jds-surface);
+  border: 1px solid var(--jds-border-strong);
+  color: var(--jds-ink-2);
+  white-space: nowrap;
+}
+.jds-chip.cyan { background: var(--jds-cyan-bg); border-color: var(--jds-cyan-bd); color: var(--jds-cyan); }
+.jds-chip.emerald { background: var(--jds-emerald-bg); border-color: var(--jds-emerald-bd); color: var(--jds-emerald); }
+.jds-chip.violet { background: var(--jds-violet-bg); border-color: var(--jds-violet-bd); color: var(--jds-violet); }
+.jds-chip.amber { background: var(--jds-amber-bg); border-color: var(--jds-amber-bd); color: var(--jds-amber); }
+.jds-chip.rose { background: var(--jds-rose-bg); border-color: var(--jds-rose-bd); color: var(--jds-rose); }
+
+.jds-btn {
+  border: 1px solid var(--jds-border-strong);
+  background: var(--jds-surface-2);
+  color: var(--jds-ink-2);
+  border-radius: 999px;
+  padding: 0.32em 0.8em;
+  font-family: var(--jds-font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.jds-btn:hover { color: var(--jds-ink); border-color: var(--jds-ink-3); }
+.jds-btn.primary { background: var(--jds-cyan-bg); border-color: var(--jds-cyan-bd); color: var(--jds-cyan); }
+.jds-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+/* Canvas Card (Component, Class, Sequence, State, Flow Lanes, Custom SVG) */
+.jds-canvas-card {
+  background: var(--jds-surface);
+  border: 1px solid var(--jds-border-strong);
+  border-radius: var(--jds-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--jds-highlight-top);
+}
+.jds-canvas-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.78rem 1.15rem;
+  border-bottom: 1px solid var(--jds-border);
+  font-size: 0.82rem;
+  color: var(--jds-ink-2);
+}
+.jds-canvas-title {
+  font-family: var(--jds-font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--jds-ink);
+}
+.jds-canvas-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.jds-legend { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.jds-dot-lbl { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.76rem; }
+.jds-dot-lbl i { width: 0.5rem; height: 0.5rem; border-radius: 999px; display: inline-block; }
+
+.jds-canvas-svg {
+  padding: var(--jds-space-card);
+  overflow-x: auto;
+  background: radial-gradient(circle at 1px 1px, var(--jds-border-strong) 1px, transparent 0);
+  background-size: var(--jds-dot-grid-size) var(--jds-dot-grid-size);
+}
+.jds-canvas-svg svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 640px;
+  margin: 0 auto;
+}
+.jds-canvas-cap {
+  padding: 0.75rem 1.15rem;
+  border-top: 1px solid var(--jds-border);
+  font-size: 0.84rem;
+  line-height: 1.72;
+  color: var(--jds-ink-2);
+  background: var(--jds-surface-2);
+}
+
+/* Flow Lanes (Zero-SVG behavioral lanes) */
+.jds-flow-lanes { display: grid; gap: 0.85rem; }
+.jds-flow-lane { display: flex; align-items: stretch; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; }
+.jds-flow-node {
+  flex: 1 1 10.5rem;
+  min-width: 9.5rem;
+  border-radius: var(--jds-radius-md);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--jds-border-strong);
+  background: var(--jds-svg-box);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.jds-flow-node strong { font-size: 0.88rem; color: var(--jds-ink); line-height: 1.38; }
+.jds-flow-node span { font-size: 0.82rem; color: var(--jds-ink-2); line-height: 1.62; }
+.jds-flow-node.cyan { background: var(--jds-cyan-bg); border-color: var(--jds-cyan-bd); }
+.jds-flow-node.cyan strong { color: var(--jds-cyan); }
+.jds-flow-node.emerald { background: var(--jds-emerald-bg); border-color: var(--jds-emerald-bd); }
+.jds-flow-node.emerald strong { color: var(--jds-emerald); }
+.jds-flow-node.violet { background: var(--jds-violet-bg); border-color: var(--jds-violet-bd); }
+.jds-flow-node.violet strong { color: var(--jds-violet); }
+.jds-flow-node.amber { background: var(--jds-amber-bg); border-color: var(--jds-amber-bd); }
+.jds-flow-node.amber strong { color: var(--jds-amber); }
+.jds-flow-node.rose { background: var(--jds-rose-bg); border-color: var(--jds-rose-bd); }
+.jds-flow-node.rose strong { color: var(--jds-rose); }
+.jds-flow-edge {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 2.2rem;
+  color: var(--jds-ink-3);
+  font-family: var(--jds-font-mono);
+  font-size: 0.72rem;
+}
+
+/* Interactive Step-by-Step Flow */
+.jds-iflow {
+  background: var(--jds-surface);
+  border: 1px solid var(--jds-border-strong);
+  border-radius: var(--jds-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--jds-highlight-top);
+}
+.jds-iflow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.82rem 1.15rem;
+  border-bottom: 1px solid var(--jds-border);
+  background: var(--jds-surface-2);
+}
+.jds-iflow-title { font-family: var(--jds-font-mono); font-size: 0.82rem; font-weight: 700; color: var(--jds-ink); }
+.jds-iflow-controls { display: inline-flex; align-items: center; gap: 0.45rem; }
+.jds-iflow-counter { font-family: var(--jds-font-mono); font-size: 0.76rem; color: var(--jds-ink-3); padding: 0 0.35rem; }
+.jds-iflow-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.85rem 1.15rem; border-bottom: 1px solid var(--jds-border); }
+.jds-iflow-pill {
+  border: 1px solid var(--jds-border-strong);
+  background: var(--jds-surface-2);
+  color: var(--jds-ink-2);
+  border-radius: 999px;
+  padding: 0.3em 0.82em;
+  font-family: var(--jds-font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jds-iflow-pill.is-active { background: var(--jds-cyan-bg); border-color: var(--jds-cyan-bd); color: var(--jds-cyan); }
+.jds-iflow-stage {
+  padding: 1.2rem 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+.jds-iflow-stage.is-single { grid-template-columns: 1fr; }
+.jds-iflow-pane[hidden] { display: none; }
+.jds-iflow-narrative { display: flex; flex-direction: column; gap: 0.65rem; }
+.jds-iflow-narrative h4 { margin: 0; font-family: var(--jds-font-display); font-size: 1.04rem; color: var(--jds-ink); }
+.jds-iflow-narrative p { margin: 0; font-size: 0.92rem; line-height: 1.82; color: var(--jds-ink-2); }
+.jds-iflow-narrative ul { margin: 0; padding-left: 1.25rem; font-size: 0.9rem; line-height: 1.75; color: var(--jds-ink-2); }
+.jds-iflow-state { border-radius: var(--jds-radius-md); border: 1px solid var(--jds-border-strong); background: var(--jds-code-bg); overflow: hidden; }
+.jds-iflow-state-lbl {
+  padding: 0.48rem 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--jds-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.jds-iflow-state pre {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  font-family: var(--jds-font-mono);
+  font-size: 0.8rem;
+  line-height: 1.65;
+  color: var(--jds-code-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* UI Component Mockup Frame */
+.jds-ui-frame { background: var(--jds-surface); border: 1px solid var(--jds-border-strong); border-radius: var(--jds-radius-lg); overflow: hidden; box-shadow: var(--jds-highlight-top); }
+.jds-ui-chrome { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.68rem 1rem; border-bottom: 1px solid var(--jds-border); background: var(--jds-surface-2); flex-wrap: wrap; }
+.jds-win-dots { display: inline-flex; gap: 0.36rem; }
+.jds-win-dots i { width: 0.54rem; height: 0.54rem; border-radius: 999px; display: block; background: var(--jds-border-strong); }
+.jds-ui-title { display: inline-flex; align-items: center; gap: 0.6rem; font-family: var(--jds-font-mono); font-size: 0.8rem; font-weight: 600; color: var(--jds-ink); }
+.jds-ui-url { flex: 1; min-width: 10rem; font-family: var(--jds-font-mono); font-size: 0.76rem; color: var(--jds-ink-2); background: var(--jds-surface); border: 1px solid var(--jds-border); border-radius: var(--jds-radius-sm); padding: 0.28rem 0.65rem; }
+.jds-ui-body { padding: 1.15rem 1.25rem; }
+.jds-ui-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.9rem; }
+.jds-ui-panel { border: 1px solid var(--jds-border-strong); border-radius: var(--jds-radius-md); background: var(--jds-svg-box); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.jds-ui-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.jds-ui-panel-title { font-weight: 700; font-size: 0.9rem; color: var(--jds-ink); }
+.jds-ui-note { margin: 0; font-size: 0.86rem; color: var(--jds-ink-2); line-height: 1.68; }
+.jds-ui-kv { display: grid; grid-template-columns: auto 1fr; gap: 0.38rem 0.75rem; margin: 0; font-size: 0.82rem; }
+.jds-ui-kv dt { font-family: var(--jds-font-mono); font-size: 0.76rem; color: var(--jds-ink-3); }
+.jds-ui-kv dd { margin: 0; color: var(--jds-ink-2); font-family: var(--jds-font-mono); font-size: 0.8rem; }
+.jds-ui-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.25rem; }
+.jds-ui-btn { display: inline-flex; align-items: center; padding: 0.28em 0.72em; border-radius: var(--jds-radius-sm); font-size: 0.76rem; font-weight: 600; border: 1px solid var(--jds-border-strong); background: var(--jds-surface-2); color: var(--jds-ink-2); }
+.jds-ui-btn.cyan { background: var(--jds-cyan-bg); border-color: var(--jds-cyan-bd); color: var(--jds-cyan); }
+.jds-ui-btn.emerald { background: var(--jds-emerald-bg); border-color: var(--jds-emerald-bd); color: var(--jds-emerald); }
+.jds-ui-btn.rose { background: var(--jds-rose-bg); border-color: var(--jds-rose-bd); color: var(--jds-rose); }
+.jds-ui-btn.amber { background: var(--jds-amber-bg); border-color: var(--jds-amber-bd); color: var(--jds-amber); }
+.jds-ui-btn.disabled { opacity: 0.45; text-decoration: line-through; }
+
+/* Inline Tooltips + Floating Popover + Click-to-Expand Modal */
+.jds-tt-trigger {
+  appearance: none;
+  border: 1px solid var(--jds-cyan-bd);
+  background: var(--jds-cyan-bg);
+  color: var(--jds-ink);
+  font-family: var(--jds-font-mono);
+  font-size: 0.86em;
+  font-weight: 500;
+  padding: 0.12em 0.48em;
+  margin: 0.16em 0.18em;
+  border-radius: 0.42em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  line-height: 1.42;
+}
+.jds-tt-trigger.prose-phrase {
+  font-family: var(--jds-font-sans);
+  font-size: 0.96em;
+  border: none;
+  border-bottom: 1.5px dashed var(--jds-cyan);
+  border-radius: 0.3em 0.3em 0 0;
+  padding: 0.08em 0.42em;
+}
+.jds-tt-trigger[data-tone="emerald"] { border-color: var(--jds-emerald-bd); background: var(--jds-emerald-bg); }
+.jds-tt-trigger[data-tone="violet"] { border-color: var(--jds-violet-bd); background: var(--jds-violet-bg); }
+.jds-tt-trigger[data-tone="amber"] { border-color: var(--jds-amber-bd); background: var(--jds-amber-bg); }
+.jds-tt-trigger[data-tone="rose"] { border-color: var(--jds-rose-bd); background: var(--jds-rose-bg); }
+.jds-tt-plus { font-family: var(--jds-font-mono); font-size: 0.82em; font-weight: 700; color: var(--jds-cyan); }
+
+.jds-popover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  width: min(24rem, calc(100vw - 1.5rem));
+  background: var(--jds-surface);
+  border: 1px solid var(--jds-border-strong);
+  border-radius: 0.9rem;
+  padding: 0.95rem 1.1rem;
+  box-shadow: var(--jds-shadow), var(--jds-highlight-top);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(0.25rem);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  font-family: var(--jds-font-sans);
+  color: var(--jds-ink);
+}
+.jds-popover.is-open { visibility: visible; opacity: 1; transform: translateY(0); }
+.jds-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
+.jds-pop-label { font-family: var(--jds-font-mono); font-size: 0.84rem; font-weight: 700; color: var(--jds-ink); }
+.jds-pop-src { font-family: var(--jds-font-mono); font-size: 0.72rem; color: var(--jds-ink-3); margin-bottom: 0.5rem; word-break: break-all; }
+.jds-pop-body { font-size: 0.86rem; color: var(--jds-ink-2); line-height: 1.68; }
+.jds-pop-cue { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid var(--jds-border); font-family: var(--jds-font-mono); font-size: 0.74rem; font-weight: 600; color: var(--jds-cyan); }
+
+.jds-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--jds-backdrop);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+.jds-modal-backdrop[hidden] { display: none; }
+.jds-modal {
+  width: min(58rem, 100%);
+  max-height: calc(100vh - 2.5rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--jds-surface);
+  border: 1px solid var(--jds-border-strong);
+  border-radius: 1.1rem;
+  box-shadow: var(--jds-shadow), var(--jds-highlight-top);
+  font-family: var(--jds-font-sans);
+  color: var(--jds-ink);
+}
+.jds-modal-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 0.85rem; padding: 1.1rem 1.35rem; background: var(--jds-surface); border-bottom: 1px solid var(--jds-border); }
+.jds-modal-title { margin: 0; font-family: var(--jds-font-mono); font-size: 1.05rem; font-weight: 700; color: var(--jds-ink); }
+.jds-modal-src { font-family: var(--jds-font-mono); font-size: 0.76rem; color: var(--jds-ink-3); margin-top: 0.25rem; word-break: break-all; }
+.jds-modal-body { padding: 1.25rem 1.4rem 1.6rem; display: flex; flex-direction: column; gap: 1.05rem; }
+.jds-modal-body p { margin: 0; font-size: 0.94rem; color: var(--jds-ink-2); line-height: 1.78; }
+.jds-modal-body ul { margin: 0; padding-left: 1.3rem; font-size: 0.92rem; color: var(--jds-ink-2); line-height: 1.75; }
+.jds-sig {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background: var(--jds-code-bg);
+  border: 1px solid var(--jds-border-strong);
+  font-family: var(--jds-font-mono);
+  font-size: 0.82rem;
+  line-height: 1.68;
+  color: var(--jds-code-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .jds-iflow-stage { grid-template-columns: 1fr; }
+}

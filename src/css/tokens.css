@@ -1,0 +1,238 @@
+/* ============================================================================
+ * json-diagram-sdk · Design Tokens (tokens.css)
+ *
+ * Edit ONLY this file to re-theme every diagram, tooltip, modal, interactive
+ * flow, UI mockup, and scrollbar across your site. Every variable uses the
+ * `--jds-*` namespace so it never collides with your host app's CSS.
+ *
+ * Built-in presets:
+ *   1. Default (`:root`)                       -> Obsidian Dark
+ *   2. `[data-jds-theme="light"]`              -> Daylight Light
+ *   3. `[data-jds-style="clear-plan"]`         -> Clear Plan Editorial Light
+ *   4. `[data-jds-style="clear-plan"][data-jds-theme="dark"]` -> Clear Plan Dark
+ *   5. Custom Brand template at bottom         -> Copy & edit to match your app
+ * ============================================================================ */
+
+/* ── 1. Obsidian Dark (Default) ───────────────────────────────────────────── */
+:root {
+  color-scheme: dark;
+
+  /* Surface elevation ladder */
+  --jds-bg: #09090b;
+  --jds-surface: #111114;
+  --jds-surface-2: #18181c;
+  --jds-svg-box: #141418;
+  --jds-svg-box-2: #1b1b21;
+  --jds-code-bg: #0d0d10;
+  --jds-code-fg: #e4e4e7;
+  --jds-code-inline: rgba(255, 255, 255, 0.07);
+  --jds-backdrop: rgba(4, 4, 8, 0.72);
+
+  /* Borders & hairlines */
+  --jds-border: rgba(255, 255, 255, 0.09);
+  --jds-border-strong: rgba(255, 255, 255, 0.16);
+  --jds-svg-stroke: rgba(255, 255, 255, 0.20);
+  --jds-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --jds-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.55);
+
+  /* Text hierarchy */
+  --jds-ink: #fafafa;
+  --jds-ink-2: #a1a1aa;
+  --jds-ink-3: #71717a;
+
+  /* 5 semantic accent triplets (foreground, soft tint fill, border) */
+  --jds-cyan: #38bdf8;
+  --jds-cyan-bg: rgba(56, 189, 248, 0.11);
+  --jds-cyan-bd: rgba(56, 189, 248, 0.32);
+
+  --jds-emerald: #34d399;
+  --jds-emerald-bg: rgba(16, 185, 129, 0.11);
+  --jds-emerald-bd: rgba(52, 211, 153, 0.32);
+
+  --jds-violet: #a78bfa;
+  --jds-violet-bg: rgba(139, 92, 246, 0.12);
+  --jds-violet-bd: rgba(167, 139, 250, 0.32);
+
+  --jds-amber: #fbbf24;
+  --jds-amber-bg: rgba(245, 158, 11, 0.11);
+  --jds-amber-bd: rgba(251, 191, 36, 0.32);
+
+  --jds-rose: #fb7185;
+  --jds-rose-bg: rgba(244, 63, 94, 0.11);
+  --jds-rose-bd: rgba(251, 113, 133, 0.32);
+
+  /* Scrollbar tokens */
+  --jds-scroll-track: transparent;
+  --jds-scroll-thumb: rgba(255, 255, 255, 0.18);
+  --jds-scroll-thumb-hover: rgba(56, 189, 248, 0.55);
+
+  /* Typography & spacing scale (rem / em) */
+  --jds-font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --jds-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --jds-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --jds-text-base: 1rem;
+  --jds-line-height: 1.78;
+  --jds-letter-spacing: 0.012em;
+  --jds-word-spacing: 0.035em;
+
+  /* Geometry */
+  --jds-radius-lg: 1rem;
+  --jds-radius-md: 0.75rem;
+  --jds-radius-sm: 0.45rem;
+  --jds-space-card: 1.15rem;
+  --jds-dot-grid-size: 22px;
+}
+
+/* ── 2. Daylight Light ────────────────────────────────────────────────────── */
+[data-jds-theme="light"] {
+  color-scheme: light;
+
+  --jds-bg: #ffffff;
+  --jds-surface: #f8f9fb;
+  --jds-surface-2: #f1f3f7;
+  --jds-svg-box: #ffffff;
+  --jds-svg-box-2: #f1f5f9;
+  --jds-code-bg: #0f1117;
+  --jds-code-fg: #e4e4e7;
+  --jds-code-inline: rgba(15, 23, 42, 0.06);
+  --jds-backdrop: rgba(15, 23, 42, 0.45);
+
+  --jds-border: rgba(15, 23, 42, 0.09);
+  --jds-border-strong: rgba(15, 23, 42, 0.16);
+  --jds-svg-stroke: rgba(15, 23, 42, 0.22);
+  --jds-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --jds-shadow: 0 1rem 2.25rem rgba(15, 23, 42, 0.16);
+
+  --jds-ink: #09090b;
+  --jds-ink-2: #52525b;
+  --jds-ink-3: #71717a;
+
+  --jds-cyan: #0284c7;
+  --jds-cyan-bg: rgba(2, 132, 199, 0.08);
+  --jds-cyan-bd: rgba(2, 132, 199, 0.26);
+
+  --jds-emerald: #059669;
+  --jds-emerald-bg: rgba(5, 150, 105, 0.08);
+  --jds-emerald-bd: rgba(5, 150, 105, 0.26);
+
+  --jds-violet: #6d28d9;
+  --jds-violet-bg: rgba(109, 40, 217, 0.08);
+  --jds-violet-bd: rgba(109, 40, 217, 0.26);
+
+  --jds-amber: #d97706;
+  --jds-amber-bg: rgba(217, 119, 6, 0.08);
+  --jds-amber-bd: rgba(217, 119, 6, 0.26);
+
+  --jds-rose: #e11d48;
+  --jds-rose-bg: rgba(225, 29, 72, 0.07);
+  --jds-rose-bd: rgba(225, 29, 72, 0.26);
+
+  --jds-scroll-thumb: rgba(15, 23, 42, 0.18);
+  --jds-scroll-thumb-hover: rgba(2, 132, 199, 0.50);
+}
+
+/* ── 3. Clear Plan / ReplAi Editorial (Light default) ─────────────────────── */
+[data-jds-style="clear-plan"] {
+  color-scheme: light;
+
+  --jds-bg: #f9f9f8;
+  --jds-surface: #ffffff;
+  --jds-surface-2: #f4f4f2;
+  --jds-svg-box: #ffffff;
+  --jds-svg-box-2: #f4f4f2;
+  --jds-code-bg: #18181b;
+  --jds-code-fg: #f4f4f5;
+  --jds-code-inline: rgba(24, 24, 27, 0.05);
+  --jds-backdrop: rgba(24, 24, 27, 0.42);
+
+  --jds-border: #e4e4e7;
+  --jds-border-strong: #d4d4d8;
+  --jds-svg-stroke: #d4d4d8;
+  --jds-highlight-top: none;
+  --jds-shadow: 0 0.75rem 1.75rem rgba(24, 24, 27, 0.12);
+
+  --jds-ink: #18181b;
+  --jds-ink-2: #3f3f46;
+  --jds-ink-3: #71717a;
+
+  /* Editorial coral primary */
+  --jds-cyan: #d94e30;
+  --jds-cyan-bg: #fff5f2;
+  --jds-cyan-bd: #ffd5ca;
+
+  --jds-emerald: #047857;
+  --jds-emerald-bg: #ecfdf5;
+  --jds-emerald-bd: #a7f3d0;
+
+  --jds-violet: #1d4ed8;
+  --jds-violet-bg: #eff6ff;
+  --jds-violet-bd: #bfdbfe;
+
+  --jds-amber: #b45309;
+  --jds-amber-bg: #fffbeb;
+  --jds-amber-bd: #fde68a;
+
+  --jds-rose: #b91c1c;
+  --jds-rose-bg: #fef2f2;
+  --jds-rose-bd: #fecaca;
+
+  --jds-scroll-thumb: rgba(24, 24, 27, 0.18);
+  --jds-scroll-thumb-hover: rgba(255, 119, 89, 0.65);
+
+  --jds-font-display: "Space Grotesk", "IBM Plex Sans", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --jds-font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --jds-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ── 4. Clear Plan Dark ───────────────────────────────────────────────────── */
+[data-jds-style="clear-plan"][data-jds-theme="dark"] {
+  color-scheme: dark;
+
+  --jds-bg: #0c0c0e;
+  --jds-surface: #141417;
+  --jds-surface-2: #1b1b1f;
+  --jds-svg-box: #141417;
+  --jds-svg-box-2: #1b1b1f;
+  --jds-code-bg: #0f0f12;
+  --jds-code-inline: rgba(255, 255, 255, 0.08);
+
+  --jds-border: #27272a;
+  --jds-border-strong: #3a3a40;
+  --jds-svg-stroke: #3a3a40;
+
+  --jds-ink: #f4f4f5;
+  --jds-ink-2: #d4d4d8;
+  --jds-ink-3: #a1a1aa;
+
+  --jds-cyan: #ff7759;
+  --jds-cyan-bg: rgba(255, 119, 89, 0.11);
+  --jds-cyan-bd: rgba(255, 119, 89, 0.34);
+
+  --jds-emerald: #34d399;
+  --jds-emerald-bg: rgba(16, 185, 129, 0.11);
+  --jds-emerald-bd: rgba(16, 185, 129, 0.30);
+
+  --jds-violet: #60a5fa;
+  --jds-violet-bg: rgba(59, 130, 246, 0.12);
+  --jds-violet-bd: rgba(59, 130, 246, 0.32);
+
+  --jds-amber: #fbbf24;
+  --jds-amber-bg: rgba(245, 158, 11, 0.11);
+  --jds-amber-bd: rgba(245, 158, 11, 0.30);
+
+  --jds-rose: #f87171;
+  --jds-rose-bg: rgba(239, 68, 68, 0.12);
+  --jds-rose-bd: rgba(239, 68, 68, 0.32);
+
+  --jds-scroll-thumb: rgba(255, 255, 255, 0.18);
+  --jds-scroll-thumb-hover: rgba(255, 119, 89, 0.65);
+}
+
+/* ── 5. Custom Brand Override Template (uncomment & edit for your app) ──────
+[data-jds-style="brand"] {
+  --jds-bg: #0b1020;
+  --jds-surface: #121a30;
+  --jds-cyan: #22d3ee;
+  --jds-font-sans: "Inter", sans-serif;
+}
+*/

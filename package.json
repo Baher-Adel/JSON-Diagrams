@@ -1,0 +1,25 @@
+{
+  "name": "json-diagram-sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency JSON-to-HTML/SVG diagram SDK with injectable custom tags, user-editable CSS tokens, hover/click tooltips, and Markdown export.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./browser": "./src/browser.mjs",
+    "./tokens.css": "./src/css/tokens.css",
+    "./components.css": "./src/css/components.css",
+    "./schema": "./schemas/diagram.schema.json"
+  },
+  "bin": {
+    "json-diagram-inject": "./bin/inject.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/sdk.test.mjs",
+    "build:example": "node bin/inject.mjs examples/host-page.html dist/host-page.built.html --data examples/diagrams/bundle.json --md dist/host-page.built.md"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
