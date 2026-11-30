@@ -9,11 +9,33 @@
   <style>
     body { margin: 0; background: var(--jds-bg); color: var(--jds-ink); font-family: var(--jds-font-sans); padding: 2rem; }
     .demo-stack { max-width: 64rem; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem; }
+    .demo-head { display: flex; flex-direction: column; gap: 0.75rem; border-bottom: 1px solid var(--jds-border); padding-bottom: 1.25rem; }
+    .demo-head h1 { margin: 0; font-family: var(--jds-font-display); font-size: 1.75rem; }
+    .demo-controls { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   </style>
 </head>
 <body>
   <div class="demo-stack">
-    <h1>Browser Web Component Mode (Zero Build Step)</h1>
+    <header class="demo-head">
+      <h1>Browser Web Component Mode (Zero Build Step)</h1>
+      <div class="demo-controls" role="group" aria-label="Theme presets">
+        <button class="jds-btn primary" type="button" aria-pressed="true" onclick="setLivePreset(this,'obsidian','dark')">Obsidian Dark</button>
+        <button class="jds-btn" type="button" aria-pressed="false" onclick="setLivePreset(this,'obsidian','light')">Daylight Light</button>
+        <button class="jds-btn" type="button" aria-pressed="false" onclick="setLivePreset(this,'clear-plan','light')">Clear Plan Light</button>
+        <button class="jds-btn" type="button" aria-pressed="false" onclick="setLivePreset(this,'clear-plan','dark')">Clear Plan Dark</button>
+      </div>
+    </header>
+    <script>
+      function setLivePreset(activeButton, styleName, themeName) {
+        document.documentElement.setAttribute("data-jds-style", styleName);
+        document.documentElement.setAttribute("data-jds-theme", themeName);
+        document.querySelectorAll(".demo-controls .jds-btn").forEach(function (btn) {
+          var isCurrent = btn === activeButton;
+          btn.classList.toggle("primary", isCurrent);
+          btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
+        });
+      }
+    </script>
 
     <!-- Fetches JSON at runtime (serve repo via any HTTP server, e.g. npx serve .) -->
     <json-diagram id="live-component" src="./diagrams/enrichment-components.json"></json-diagram>
