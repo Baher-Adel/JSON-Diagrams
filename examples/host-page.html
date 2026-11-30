@@ -47,15 +47,26 @@
     <header class="host-head">
       <div>
         <h1>JSON Diagram SDK · Injectable Custom Tags</h1>
-        <p>Every diagram below started as a <code>&lt;json-diagram&gt;</code> tag inside plain HTML and was replaced in place by <code>bin/inject.mjs</code>. Switch presets live using the buttons on the right.</p>
+        <p>Every diagram below started as a <code>&lt;json-diagram&gt;</code> tag inside plain HTML and was replaced in place by <code>bin/inject.mjs</code>. Switch theme presets live below.</p>
       </div>
-      <div class="host-controls">
-        <button class="jds-btn primary" type="button" onclick="document.documentElement.setAttribute('data-jds-style','obsidian');document.documentElement.setAttribute('data-jds-theme','dark')">Obsidian Dark</button>
-        <button class="jds-btn" type="button" onclick="document.documentElement.setAttribute('data-jds-style','obsidian');document.documentElement.setAttribute('data-jds-theme','light')">Daylight Light</button>
-        <button class="jds-btn" type="button" onclick="document.documentElement.setAttribute('data-jds-style','clear-plan');document.documentElement.setAttribute('data-jds-theme','light')">Clear Plan Light</button>
-        <button class="jds-btn" type="button" onclick="document.documentElement.setAttribute('data-jds-style','clear-plan');document.documentElement.setAttribute('data-jds-theme','dark')">Clear Plan Dark</button>
+      <div class="host-controls" role="group" aria-label="Theme presets">
+        <button class="jds-btn primary" type="button" aria-pressed="true" onclick="setPreset(this,'obsidian','dark')">Obsidian Dark</button>
+        <button class="jds-btn" type="button" aria-pressed="false" onclick="setPreset(this,'obsidian','light')">Daylight Light</button>
+        <button class="jds-btn" type="button" aria-pressed="false" onclick="setPreset(this,'clear-plan','light')">Clear Plan Light</button>
+        <button class="jds-btn" type="button" aria-pressed="false" onclick="setPreset(this,'clear-plan','dark')">Clear Plan Dark</button>
       </div>
     </header>
+    <script>
+      function setPreset(activeButton, styleName, themeName) {
+        document.documentElement.setAttribute("data-jds-style", styleName);
+        document.documentElement.setAttribute("data-jds-theme", themeName);
+        document.querySelectorAll(".host-controls .jds-btn").forEach(function (btn) {
+          var isCurrent = btn === activeButton;
+          btn.classList.toggle("primary", isCurrent);
+          btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
+        });
+      }
+    </script>
 
     <!-- 1. Injected from external JSON file via src="..." -->
     <json-diagram id="enrichment-components" src="./diagrams/enrichment-components.json" />

@@ -52,6 +52,7 @@
 
   var activeAnchor = null;
   var pinnedAnchor = null;
+  var modalReturnFocusEl = null;
 
   function positionPopover(anchorEl) {
     if (!popoverEl || !anchorEl) return;
@@ -82,18 +83,23 @@
       popCue.textContent = entry.hasDiagram ? "Click to expand flow & diagram" : "Click to expand details";
     }
     popoverEl.classList.add("is-open");
+    popoverEl.setAttribute("aria-hidden", "false");
     positionPopover(anchorEl);
   }
 
   function hidePopover() {
-    if (popoverEl) popoverEl.classList.remove("is-open");
+    if (popoverEl) {
+      popoverEl.classList.remove("is-open");
+      popoverEl.setAttribute("aria-hidden", "true");
+    }
     activeAnchor = null;
   }
 
-  function openModal(ttKey) {
+  function openModal(ttKey, triggerEl) {
     var entry = tooltipMap[ttKey];
     var tpl = document.querySelector('template[data-jds-detail="' + ttKey + '"]');
     if (!entry || !tpl || !modalBackdrop || !modalBody) return;
+    modalReturnFocusEl = triggerEl || document.activeElement;
     pinnedAnchor = null;
     hidePopover();
     modalTitle.textContent = entry.label || ttKey;
@@ -103,6 +109,7 @@
     modalSrc.hidden = !entry.source;
     modalBody.innerHTML = "";
     modalBody.appendChild(tpl.content.cloneNode(true));
+    hydrateTooltips(modalBody);
     hydrateFlows(modalBody);
     modalBackdrop.hidden = false;
     document.body.style.overflow = "hidden";
@@ -110,9 +117,13 @@
   }
 
   function closeModal() {
-    if (!modalBackdrop) return;
+    if (!modalBackdrop || modalBackdrop.hidden) return;
     modalBackdrop.hidden = true;
     document.body.style.overflow = "";
+    if (modalReturnFocusEl && typeof modalReturnFocusEl.focus === "function") {
+      modalReturnFocusEl.focus();
+    }
+    modalReturnFocusEl = null;
   }
 
   if (modalClose) modalClose.addEventListener("click", closeModal);
@@ -153,7 +164,7 @@
         var key = trigger.getAttribute("data-jds-tt");
         var hasDetail = trigger.getAttribute("data-jds-has-detail") === "true";
         if (hasDetail) {
-          openModal(key);
+          openModal(key, trigger);
         } else if (pinnedAnchor === trigger) {
           pinnedAnchor = null;
           hidePopover();
@@ -179,7 +190,11 @@
       function setStep(nextIdx) {
         if (!panes.length) return;
         idx = Math.max(0, Math.min(panes.length - 1, nextIdx));
-        pills.forEach(function (p, i) { p.classList.toggle("is-active", i === idx); });
+        pills.forEach(function (p, i) {
+          var isSelected = i === idx;
+          p.classList.toggle("is-active", isSelected);
+          p.setAttribute("aria-selected", isSelected ? "true" : "false");
+        });
         panes.forEach(function (pane, i) { pane.hidden = i !== idx; });
         if (counterEl) counterEl.textContent = (idx + 1) + " / " + panes.length;
         if (prevBtn) prevBtn.disabled = idx === 0;
