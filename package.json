@@ -21,5 +21,31 @@
   "engines": {
     "node": ">=18.0.0"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Baher-Adel/JSON-Diagrams.git"
+  },
+  "homepage": "https://github.com/Baher-Adel/JSON-Diagrams#readme",
+  "bugs": {
+    "url": "https://github.com/Baher-Adel/JSON-Diagrams/issues"
+  },
+  "keywords": [
+    "json-diagrams",
+    "diagram-sdk",
+    "svg-diagrams",
+    "custom-elements",
+    "web-components",
+    "uml",
+    "component-diagram",
+    "class-diagram",
+    "sequence-diagram",
+    "state-diagram",
+    "interactive-flow",
+    "ui-mockup",
+    "design-tokens",
+    "mermaid-export",
+    "ai-agent-skill",
+    "zero-dependencies"
+  ],
   "license": "MIT"
 }
