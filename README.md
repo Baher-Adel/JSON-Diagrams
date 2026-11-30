@@ -3,7 +3,10 @@
 Zero-dependency **JSON-to-HTML/SVG diagram SDK** with **injectable `<json-diagram>` custom HTML tags**, **editable CSS tokens**, **8 structural/behavioral/UI diagram types**, **hover + click-to-expand code tooltips**, and **pre-exported Mermaid Markdown**.
 
 - **Repository:** https://github.com/Baher-Adel/JSON-Diagrams
-- **Live Interactive Demo:** https://baher.happysrv.de/reports/json-diagram-sdk-demo.html
+
+![Rendered preview: component, sequence, state, interactive flow, UI mockup, and flow-lane diagrams](./docs/preview.png)
+
+_Every panel above was injected from JSON by `bin/inject.mjs` — no hand-written SVG. Reproduce the page with `npm run build:example`._
 
 ## Why JSON-Diagrams
 
