@@ -17,6 +17,7 @@ Instead of hand-drawing brittle SVGs or fighting Mermaid layout quirks, you desc
 - **Components CSS ([`src/css/components.css`](./src/css/components.css))** styles all diagram widgets using only `--jds-*` variables so host page styles never collide.
 - **HTML Structure** stays yours — drop `<json-diagram>` placeholders anywhere in your template.
 - **Zero Dependencies & Sandbox-Safe** — runs in Node.js `>=18` (static build-time injection) or directly in the browser (Web Component), and works inside opaque sandboxed iframes without `localStorage` or external network calls.
+- **Text stays inside the box, boxes size to their content.** Component titles and body lines wrap to the node width, the node grows to fit, and each node takes only the width its text needs (the row re-centers). Edge labels render above edge paths, so a crossing line never strikes through a label.
 
 ## Supported Diagram Types
 

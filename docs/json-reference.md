@@ -78,6 +78,8 @@ Use for services, registries, adapters, network zones, and interface lollipop po
 
 Lines beginning with `!` render highlighted in `--jds-rose` as callout warnings.
 
+**Layout rules.** Every node sizes to its own content: the box takes the width its title and longest body line need (up to an equal share of the row) and the height its wrapped text needs. Shorter boxes center vertically beside taller ones, and the row re-centers when no edge label needs the space. Same-row edge labels size the gap between their two columns. Edge labels render after all edge paths, so a crossing edge never strikes through a label.
+
 ### B. `class-diagram`
 Use for data models, DB tables/schemas, Protocols, and object relationships.
 
