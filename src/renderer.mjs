@@ -178,16 +178,48 @@ function computePortX(boxPos, slotIndex, slotCount) {
   return Math.round(boxPos.x + boxPos.w * spreadRatio);
 }
 
+function wrapComponentLine(lineText, maxChars) {
+  const rawText = String(lineText ?? "").trim();
+  if (rawText.length <= maxChars) return [rawText];
+  const words = rawText.split(/\s+/);
+  const lines = [];
+  let currentLine = "";
+  for (const word of words) {
+    if (word.length > maxChars) {
+      if (currentLine) {
+        lines.push(currentLine);
+        currentLine = "";
+      }
+      for (let start = 0; start < word.length; start += maxChars) {
+        const chunk = word.slice(start, start + maxChars);
+        if (start + maxChars < word.length) lines.push(chunk);
+        else currentLine = chunk;
+      }
+      continue;
+    }
+    const candidate = currentLine ? `${currentLine} ${word}` : word;
+    if (candidate.length <= maxChars || !currentLine) {
+      currentLine = candidate;
+    } else {
+      lines.push(currentLine);
+      currentLine = word;
+    }
+  }
+  if (currentLine) lines.push(currentLine);
+  return lines;
+}
+
+function gapForLabel(label) {
+  return Math.max(48, String(label || "").length * 6.8 + 24);
+}
+
 function renderComponentSvg(spec, diagramSeq) {
   const rows = Array.isArray(spec.rows) ? spec.rows : [];
   const edges = Array.isArray(spec.edges) ? spec.edges : [];
   const layout = spec.layout || {};
   const svgWidth = Number(layout.width) || 940;
   const outerPadX = 32;
-  const longestEdgeLabel = edges.reduce((maxLen, edge) => Math.max(maxLen, String(edge.label || "").length), 0);
   const hasInterfaceEdge = edges.some((edge) => Boolean(edge.interface));
-  const computedColGap = longestEdgeLabel > 0 ? Math.max(64, Math.min(180, Math.round(longestEdgeLabel * 6.8 + 24))) : 32;
-  const colGap = Number(layout.colGap) || computedColGap;
   const defaultRowGap = hasInterfaceEdge ? 90 : 66;
   const rowGap = Number(layout.rowGap) || defaultRowGap;
   const innerWidth = svgWidth - outerPadX * 2;
@@ -197,53 +229,90 @@ function renderComponentSvg(spec, diagramSeq) {
   const nodeMarkupList = [];
   let cursorY = spec.boundary ? 56 : 28;
 
-  rows.forEach((rowNodes) => {
+  rows.forEach((rowNodes, rowIdx) => {
     const colCount = Math.max(1, rowNodes.length);
-    const boxWidth = Math.floor((innerWidth - colGap * (colCount - 1)) / colCount);
+    // Rule: same-row edge labels size the gap between their two columns.
+    const rowGaps = [];
+    for (let colIdx = 0; colIdx < rowNodes.length - 1; colIdx += 1) {
+      const fromId = rowNodes[colIdx].id;
+      const toId = rowNodes[colIdx + 1].id;
+      const linkingEdge = edges.find((edge) =>
+        (edge.from === fromId && edge.to === toId) || (edge.from === toId && edge.to === fromId)
+      );
+      rowGaps.push(layout.colGap ? Number(layout.colGap) : gapForLabel(linkingEdge ? linkingEdge.label : ""));
+    }
+    const gapsTotal = rowGaps.reduce((sum, gap) => sum + gap, 0);
+    // Rule: every component node sizes to its own content and wraps inside its share of the row.
+    const minNodeWidth = 120;
+    const usablePerNode = Math.max(minNodeWidth, Math.floor((innerWidth - gapsTotal) / colCount));
+    const nodeLayouts = rowNodes.map((node) => {
+      const titleText = String(node.title || node.id);
+      const lines = Array.isArray(node.lines) ? node.lines : [];
+      const longestBody = lines.reduce((max, line) => Math.max(max, String(line).length), 0);
+      const naturalWidth = Math.ceil(Math.max(titleText.length * 7.4, longestBody * 6.8) + 28);
+      return { node, w: Math.max(minNodeWidth, Math.min(usablePerNode, naturalWidth)) };
+    });
+    const nodeTextByNode = new Map();
     let maxRowHeight = 90;
 
-    rowNodes.forEach((node) => {
-      const lineCount = Array.isArray(node.lines) ? node.lines.length : 0;
-      const computedHeight = 56 + lineCount * 18 + 16;
-      if (computedHeight > maxRowHeight) maxRowHeight = computedHeight;
+    nodeLayouts.forEach((nl) => {
+      const maxCharsPerLine = Math.max(10, Math.floor((nl.w - 28) / 6.8));
+      const maxTitleChars = Math.max(8, Math.floor((nl.w - 28) / 7.4));
+      const titleLines = wrapComponentLine(nl.node.title || nl.node.id, maxTitleChars);
+      const bodyLines = (Array.isArray(nl.node.lines) ? nl.node.lines : [])
+        .flatMap((lineText) => wrapComponentLine(lineText, maxCharsPerLine));
+      nodeTextByNode.set(nl.node.id, { titleLines, bodyLines });
+      nl.h = Math.max(90, 56 + (titleLines.length - 1) * 17 + bodyLines.length * 18 + 16);
+      if (nl.h > maxRowHeight) maxRowHeight = nl.h;
     });
 
-    rowNodes.forEach((node, colIdx) => {
-      const boxX = outerPadX + colIdx * (boxWidth + colGap);
-      const boxY = cursorY;
+    // Rule: nodes center in their row band and the row centers in the diagram.
+    const rowWidth = nodeLayouts.reduce((sum, nl) => sum + nl.w, 0) + rowGaps.reduce((sum, gap) => sum + gap, 0);
+    let boxX = outerPadX + Math.max(0, Math.floor((innerWidth - rowWidth) / 2));
+    nodeLayouts.forEach((nl, colIdx) => {
+      const node = nl.node;
+      const boxY = cursorY + Math.floor((maxRowHeight - nl.h) / 2);
       const tone = sanitizeTone(node.tone, "cyan");
       const fillVar = node.tinted ? "var(--jds-svg-box-2)" : "var(--jds-svg-box)";
       const stereoText = node.stereo ? `«${node.stereo}»` : "«component»";
-      const glyphX = boxWidth - 24;
+      const glyphX = nl.w - 24;
 
       nodePositions.set(node.id, {
         x: boxX,
         y: boxY,
-        w: boxWidth,
-        h: maxRowHeight,
-        cx: boxX + boxWidth / 2,
-        cy: boxY + maxRowHeight / 2,
+        w: nl.w,
+        h: nl.h,
+        cx: boxX + nl.w / 2,
+        cy: boxY + nl.h / 2,
+        row: rowIdx,
       });
 
-      const lineEls = (Array.isArray(node.lines) ? node.lines : [])
+      const nodeText = nodeTextByNode.get(node.id) || { titleLines: [node.title || node.id], bodyLines: [] };
+      const titleEls = nodeText.titleLines
+        .map((lineText, idx) => `<text x="14" y="${43 + idx * 17}" fill="var(--jds-ink)" font-family="var(--jds-font-display)" font-size="13.5" font-weight="700">${escapeHtml(lineText)}</text>`)
+        .join("\n");
+      const bodyStartY = 43 + (nodeText.titleLines.length - 1) * 17 + 21;
+      const lineEls = nodeText.bodyLines
         .map((lineText, idx) => {
           const isAlertLine = String(lineText).trim().startsWith("!");
           const lineFill = isAlertLine ? "var(--jds-rose)" : "var(--jds-ink-2)";
           const weightAttr = isAlertLine ? ' font-weight="600"' : "";
-          return `<text x="14" y="${64 + idx * 18}" fill="${lineFill}" font-family="var(--jds-font-mono)" font-size="10.8"${weightAttr}>${escapeHtml(lineText)}</text>`;
+          return `<text x="14" y="${bodyStartY + idx * 18}" fill="${lineFill}" font-family="var(--jds-font-mono)" font-size="10.8"${weightAttr}>${escapeHtml(lineText)}</text>`;
         })
         .join("\n");
 
       nodeMarkupList.push(`
         <g transform="translate(${boxX}, ${boxY})">
-          <rect width="${boxWidth}" height="${maxRowHeight}" rx="10" fill="${fillVar}" stroke="var(--jds-${tone}-bd)" stroke-width="1.5" />
+          <rect width="${nl.w}" height="${nl.h}" rx="10" fill="${fillVar}" stroke="var(--jds-${tone}-bd)" stroke-width="1.5" />
           <rect x="${glyphX}" y="10" width="14" height="16" rx="2" fill="none" stroke="var(--jds-${tone})" stroke-width="1.2" />
           <rect x="${glyphX - 4}" y="13" width="6" height="3.5" fill="${fillVar}" stroke="var(--jds-${tone})" stroke-width="1.1" />
           <rect x="${glyphX - 4}" y="19" width="6" height="3.5" fill="${fillVar}" stroke="var(--jds-${tone})" stroke-width="1.1" />
           <text x="14" y="24" fill="var(--jds-${tone})" font-family="var(--jds-font-mono)" font-size="10.5">${escapeHtml(stereoText)}</text>
-          <text x="14" y="43" fill="var(--jds-ink)" font-family="var(--jds-font-display)" font-size="13.5" font-weight="700">${escapeHtml(node.title)}</text>
+          ${titleEls}
           ${lineEls}
         </g>`);
+
+      boxX += nl.w + (rowGaps[colIdx] ?? 0);
     });
     cursorY += maxRowHeight + rowGap;
   });
@@ -268,6 +337,7 @@ function renderComponentSvg(spec, diagramSeq) {
   incomingVertLists.forEach((list) => list.sort((a, b) => a.peerX - b.peerX));
 
   const edgeMarkupList = [];
+  const edgeLabelMarkupList = [];
 
   edges.forEach((edge, edgeIdx) => {
     const srcPos = nodePositions.get(edge.from);
@@ -302,27 +372,51 @@ function renderComponentSvg(spec, diagramSeq) {
       y2 = goesDown ? dstPos.y - 4 : dstPos.y + dstPos.h + 4;
     }
 
-    const midX = (x1 + x2) / 2;
-    const midY = (y1 + y2) / 2;
-    const isStraightSegment = isSameRow || Math.abs(x1 - x2) < 8;
-    if (isStraightSegment) {
+    const spansMultipleRows = !isSameRow && Math.abs(srcPos.row - dstPos.row) > 1;
+    let pathD;
+    let labelX;
+    let labelY;
+    if (isSameRow) {
+      pathD = `M ${x1} ${y1} L ${x2} ${y2}`;
+      labelX = (x1 + x2) / 2;
+      labelY = (y1 + y2) / 2;
+    } else if (spansMultipleRows) {
+      const goesDown = dstPos.cy >= srcPos.cy;
+      const channelX = dstPos.cx > srcPos.cx
+        ? svgWidth - outerPadX / 2 - 4
+        : outerPadX / 2 + 4;
+      const bypassGapRatio = goesDown ? 0.85 : 0.5;
+      const sourceGapY = goesDown ? srcPos.y + srcPos.h + rowGap * bypassGapRatio : srcPos.y - rowGap * bypassGapRatio;
+      const destGapY = goesDown ? dstPos.y - rowGap * bypassGapRatio : dstPos.y + dstPos.h + rowGap * bypassGapRatio;
+      pathD = `M ${x1} ${y1} L ${x1} ${sourceGapY} L ${channelX} ${sourceGapY} L ${channelX} ${destGapY} L ${x2} ${destGapY} L ${x2} ${y2}`;
+      labelX = (x1 + channelX) / 2;
+      labelY = sourceGapY;
+    } else {
+      const midX = (x1 + x2) / 2;
+      const midY = (y1 + y2) / 2;
+      pathD = Math.abs(x1 - x2) < 8
+        ? `M ${x1} ${y1} L ${x2} ${y2}`
+        : `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+      labelX = midX;
+      labelY = midY;
+    }
+    if (isSameRow || (!spansMultipleRows && Math.abs(x1 - x2) < 8)) {
       edgeMarkupList.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="${markerRef}" />`);
     } else {
-      edgeMarkupList.push(`<path d="M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="${markerRef}" />`);
+      edgeMarkupList.push(`<path d="${pathD}" fill="none" stroke="${colorVar}" stroke-width="1.6"${dashAttr} marker-end="${markerRef}" />`);
     }
 
+    // Rule: edge labels render after every edge path, so a crossing line never strikes through a label.
     if (edge.interface) {
       const pillW = Math.max(80, String(edge.interface).length * 6.8 + 18);
-      const pillCenterX = isStraightSegment ? x1 : midX;
-      const lollipopY = midY;
-      const pillTopY = lollipopY - 27;
-      edgeMarkupList.push(`<circle cx="${pillCenterX}" cy="${lollipopY}" r="6" fill="var(--jds-surface)" stroke="${colorVar}" stroke-width="1.8" />`);
-      edgeMarkupList.push(`<rect x="${pillCenterX - pillW / 2}" y="${pillTopY}" width="${pillW}" height="18" rx="5" fill="var(--jds-surface)" stroke="${colorVar}" stroke-opacity="0.45" stroke-width="1" />`);
-      edgeMarkupList.push(`<text x="${pillCenterX}" y="${pillTopY + 12.5}" text-anchor="middle" fill="${colorVar}" font-family="var(--jds-font-mono)" font-size="10" font-weight="600">${escapeHtml(edge.interface)}</text>`);
+      const pillTopY = labelY - 27;
+      edgeLabelMarkupList.push(`<circle cx="${labelX}" cy="${labelY}" r="6" fill="var(--jds-surface)" stroke="${colorVar}" stroke-width="1.8" />`);
+      edgeLabelMarkupList.push(`<rect x="${labelX - pillW / 2}" y="${pillTopY}" width="${pillW}" height="18" rx="5" fill="var(--jds-surface)" stroke="${colorVar}" stroke-opacity="0.45" stroke-width="1" />`);
+      edgeLabelMarkupList.push(`<text x="${labelX}" y="${pillTopY + 12.5}" text-anchor="middle" fill="${colorVar}" font-family="var(--jds-font-mono)" font-size="10" font-weight="600">${escapeHtml(edge.interface)}</text>`);
     } else if (edge.label) {
       const pillW = Math.max(46, String(edge.label).length * 6.4 + 14);
-      edgeMarkupList.push(`<rect x="${midX - pillW / 2}" y="${midY - 23}" width="${pillW}" height="17" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
-      edgeMarkupList.push(`<text x="${midX}" y="${midY - 11.5}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${escapeHtml(edge.label)}</text>`);
+      edgeLabelMarkupList.push(`<rect x="${labelX - pillW / 2}" y="${labelY - 23}" width="${pillW}" height="17" rx="4.5" fill="var(--jds-surface)" stroke="var(--jds-border-strong)" stroke-width="1" />`);
+      edgeLabelMarkupList.push(`<text x="${labelX}" y="${labelY - 11.5}" text-anchor="middle" fill="var(--jds-ink-2)" font-family="var(--jds-font-mono)" font-size="9.8">${escapeHtml(edge.label)}</text>`);
     }
   });
 
@@ -336,6 +430,7 @@ function renderComponentSvg(spec, diagramSeq) {
     ${boundaryMarkup}
     ${nodeMarkupList.join("\n")}
     ${edgeMarkupList.join("\n")}
+    ${edgeLabelMarkupList.join("\n")}
   </svg>`;
 }
 

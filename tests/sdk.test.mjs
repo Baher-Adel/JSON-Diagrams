@@ -114,3 +114,46 @@ test("renderer prevents edge port collisions and state label overlaps", () => {
   assert.ok(flowHtml.includes('role="tab"'), "Interactive flow pills should expose role=tab");
   assert.ok(flowHtml.includes('aria-selected="true"'), "Active interactive flow pill should expose aria-selected=true");
 });
+
+test("component nodes wrap long titles and lines inside the box", () => {
+  const longTitle = "A deliberately long component node title";
+  const longLine = "• this line is deliberately much longer than the component box can hold";
+  const spec = {
+    type: "component-diagram",
+    title: "Wrap check",
+    rows: [[
+      { id: "a", title: longTitle, tone: "cyan", lines: [longLine] },
+      { id: "b", title: "Node B", tone: "violet", lines: [] },
+      { id: "c", title: "Node C", tone: "emerald", lines: [] }
+    ]],
+    edges: []
+  };
+  const html = renderDiagramHtml(spec, { seq: 30 });
+  assert.equal(html.includes(longLine), false, "The full long line must not render outside the box");
+  assert.equal(html.includes(longTitle), false, "The full title must not render outside the box");
+  assert.ok(html.includes("• this line is"), "The first wrapped line fragment must render");
+  assert.ok(html.includes("A deliberately"), "The first wrapped title fragment must render");
+  assert.ok(html.includes("than the component"), "A later wrapped fragment must render");
+});
+
+test("component edge labels render above edge paths", () => {
+  const spec = {
+    type: "component-diagram",
+    title: "Label order",
+    rows: [[
+      { id: "a", title: "A", tone: "cyan", lines: [] },
+      { id: "b", title: "B", tone: "violet", lines: [] }
+    ], [
+      { id: "c", title: "C", tone: "emerald", lines: [] },
+      { id: "d", title: "D", tone: "amber", lines: [] }
+    ]],
+    edges: [
+      { from: "a", to: "d", label: "cross row", tone: "cyan" },
+      { from: "b", to: "c", label: "back row", tone: "violet" }
+    ]
+  };
+  const html = renderDiagramHtml(spec, { seq: 31 });
+  const lastPathIndex = html.lastIndexOf("<path");
+  const firstLabelIndex = html.indexOf("cross row</text>");
+  assert.ok(firstLabelIndex > lastPathIndex, "Edge labels must render after every edge path");
+});
